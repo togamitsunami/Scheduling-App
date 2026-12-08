@@ -1,0 +1,2810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FieldDispatch Offline — Service Manager Dispatch &amp; Weekly Scheduler</title>
+  <style>
+    :root {
+      --bg-app: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-subtle: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-light: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --warning: #d97706;
+      --warning-soft: #fffbeb;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.07);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Header Bar */
+    .topbar {
+      background: #0f172a;
+      color: #ffffff;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .offline-pill {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.78rem;
+      color: #94a3b8;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button, select, input {
+      font-family: inherit;
+      font-size: 0.85rem;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 8px 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: #ffffff;
+    }
+
+    .btn-success:hover {
+      background: #047857;
+    }
+
+    .btn-ghost-dark {
+      background: rgba(255, 255, 255, 0.09);
+      color: #f8fafc;
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+
+    .btn-ghost-dark:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .btn-outline {
+      background: #ffffff;
+      color: var(--text-main);
+      border-color: var(--border-strong);
+    }
+
+    .btn-outline:hover {
+      background: var(--bg-subtle);
+    }
+
+    .btn-danger-ghost {
+      background: transparent;
+      color: var(--danger);
+      padding: 4px 8px;
+      font-size: 0.78rem;
+    }
+
+    .btn-danger-ghost:hover {
+      background: var(--danger-soft);
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 18px;
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .kpi-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-light);
+    }
+
+    .kpi-value {
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-top: 4px;
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-sub {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Main Workspace Layout */
+    .workspace {
+      display: grid;
+      grid-template-columns: 330px minmax(0, 1fr) 340px;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 1320px) {
+      .workspace {
+        grid-template-columns: 340px minmax(0, 1fr);
+      }
+      .right-rail {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 960px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .right-rail {
+        grid-column: auto;
+      }
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-subtle);
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 0.94rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-main);
+    }
+
+    .card-body {
+      padding: 16px;
+    }
+
+    /* Forms */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .form-full {
+      grid-column: 1 / -1;
+    }
+
+    label.field-label {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    input[type="text"],
+    select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: #ffffff;
+      color: var(--text-main);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .day-checkboxes {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .day-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 4px 8px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .day-chip input {
+      margin: 0;
+      cursor: pointer;
+    }
+
+    /* Entity Lists */
+    .entity-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 360px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .entity-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      background: #ffffff;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .tech-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+      margin-top: 3px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .badge-blue { background: var(--primary-soft); color: var(--primary); }
+    .badge-green { background: var(--success-soft); color: var(--success); }
+    .badge-amber { background: var(--warning-soft); color: var(--warning); }
+    .badge-red { background: var(--danger-soft); color: var(--danger); }
+    .badge-slate { background: #e2e8f0; color: #334155; }
+    .badge-purple { background: #f3e8ff; color: #7e22ce; }
+
+    /* Weekly Calendar Grid */
+    .calendar-wrap {
+      overflow-x: auto;
+    }
+
+    .calendar-table {
+      width: 100%;
+      min-width: 760px;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .calendar-table th {
+      background: #f8fafc;
+      border-bottom: 2px solid var(--border);
+      border-right: 1px solid var(--border);
+      padding: 10px 8px;
+      text-align: left;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .calendar-table th:first-child {
+      width: 175px;
+    }
+
+    .calendar-table td {
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      padding: 7px;
+      vertical-align: top;
+      height: 88px;
+      background: #ffffff;
+    }
+
+    .calendar-table td.tech-col {
+      background: #f8fafc;
+      font-weight: 600;
+    }
+
+    .calendar-table td.day-off {
+      background: repeating-linear-gradient(
+        -45deg,
+        #f8fafc,
+        #f8fafc 6px,
+        #f1f5f9 6px,
+        #f1f5f9 12px
+      );
+      color: #94a3b8;
+      font-size: 0.74rem;
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    .calendar-table td.day-open {
+      color: #94a3b8;
+      font-size: 0.74rem;
+    }
+
+    .job-block {
+      border-radius: 8px;
+      padding: 7px 9px;
+      color: #ffffff;
+      font-size: 0.77rem;
+      box-shadow: 0 2px 5px rgba(15, 23, 42, 0.12);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .job-block-title {
+      font-weight: 700;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+
+    .job-block-meta {
+      font-size: 0.69rem;
+      opacity: 0.94;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    /* Territory Map + Breakdown Split */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    @media (max-width: 1180px) {
+      .bottom-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .map-container {
+      position: relative;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+
+    .card.map-fullscreen {
+      position: fixed;
+      inset: 14px;
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.45);
+      border: 2px solid var(--primary);
+    }
+
+    .card.map-fullscreen .card-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    .card.map-fullscreen .map-container {
+      flex: 1;
+      min-height: 420px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .card.map-fullscreen .map-svg {
+      max-height: calc(100vh - 210px);
+      width: 100%;
+      object-fit: contain;
+    }
+
+    .map-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .pin-banner {
+      background: #fef3c7;
+      border-bottom: 1px solid #fcd34d;
+      color: #92400e;
+      padding: 8px 12px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Day-by-Day Breakdown */
+    .day-timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 490px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .day-group {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+
+    .day-group-header {
+      background: #f1f5f9;
+      padding: 7px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .dispatch-row {
+      padding: 9px 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.8rem;
+    }
+
+    .dispatch-row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .rationale-note {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+      padding: 5px 8px;
+      border-radius: 6px;
+      border-left: 3px solid var(--primary);
+    }
+
+    /* Unscheduled Alert */
+    .unscheduled-box {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      background: var(--danger-soft);
+      border: 1px solid #fecaca;
+      color: #991b1b;
+      font-size: 0.8rem;
+      display: none;
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+      z-index: 100;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP HEADER -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+          <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"></path>
+        </svg>
+      </div>
+      <div>
+        <h1>
+          FieldDispatch Offline
+          <span class="offline-pill">100% Browser Offline</span>
+        </h1>
+        <p>Proximity-based technician dispatch, multi-day job allocation &amp; weekly crew calendar</p>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn-success" onclick="runAutoSchedule(true)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+        Optimize Schedule
+      </button>
+      <button class="btn-ghost-dark" onclick="copyDispatchSummary()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+        Copy Weekly Plan
+      </button>
+      <button class="btn-ghost-dark" onclick="exportBackupJSON()" title="Save schedule file to transfer between Mac and PC">
+        Export JSON
+      </button>
+      <button class="btn-ghost-dark" onclick="document.getElementById('importFileInput').click()" title="Load a saved JSON schedule file">
+        Import JSON
+      </button>
+      <input type="file" id="importFileInput" accept=".json" style="display:none" onchange="importBackupJSON(event)" />
+      <button class="btn-ghost-dark" onclick="clearAllJobs(true)">
+        Clear Jobs
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI METRIC STRIP -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Scheduled Jobs</div>
+        <div class="kpi-value" id="kpiScheduledJobs">0 / 0</div>
+        <div class="kpi-sub" id="kpiJobDaysSub">0 total job-days booked</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Dispatch Travel</div>
+        <div class="kpi-value" id="kpiTotalMiles">0 mi</div>
+        <div class="kpi-sub" id="kpiAvgMilesSub">Avg 0 mi • 0 Fly / 0 Drive</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Crew Utilization</div>
+        <div class="kpi-value" id="kpiUtilization">0%</div>
+        <div class="kpi-sub" id="kpiUtilSub">0 of 0 available tech-days</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Road Distance Factor</div>
+        <div style="margin-top:6px; display:flex; align-items:center; gap:8px;">
+          <select id="roadFactorSelect" onchange="updateRoadFactor()" style="font-weight:700;">
+            <option value="1.0">1.0x (Straight-Line)</option>
+            <option value="1.25" selected>1.25x (Highway / Metro)</option>
+            <option value="1.4">1.4x (Heavy Traffic / Rural)</option>
+          </select>
+        </div>
+        <div class="kpi-sub">Fly wins &gt; ~260 mi (door-to-door)</div>
+      </div>
+    </section>
+
+    <!-- WORKSPACE -->
+    <div class="workspace">
+      <!-- LEFT COLUMN: FIXED TECHNICIAN ROSTER -->
+      <div class="stack">
+        <!-- CARD 1: FIXED TECHNICIAN ROSTER -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              1. Fixed Technician Roster (5)
+            </div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button type="button" class="btn-outline" style="padding:4px 8px; font-size:0.72rem;" onclick="resetDefaultTechs()" title="Reset shift availability for AH, JJ, JC, MT, GP">Reset Shifts</button>
+              <span class="badge badge-blue" id="techCountBadge">5 Techs</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div style="font-size:0.75rem; color:var(--text-muted); margin-bottom:10px;">
+              Fixed crew home bases locked. Toggle shift days below if a tech has PTO or time off.
+            </div>
+            <div class="entity-list" id="techList" style="max-height: 620px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CENTER COLUMN: WEEKLY CALENDAR, TERRITORY MAP & DAY-BY-DAY BREAKDOWN -->
+      <div class="stack">
+        <!-- WEEKLY CALENDAR (CENTERPIECE) -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              Weekly Dispatch Calendar (Mon – Fri)
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn-outline" style="padding:4px 8px; font-size:0.74rem;" onclick="shiftWeek(-7)" title="Go to previous week">◀ Prev</button>
+              <label style="font-size:0.76rem; font-weight:600; color:var(--text-muted);" for="weekStartInput">Week Of:</label>
+              <input type="date" id="weekStartInput" onchange="handleWeekChange(this.value)" style="padding:4px 8px; font-size:0.78rem; width:auto;" />
+              <button type="button" class="btn-outline" style="padding:4px 8px; font-size:0.74rem;" onclick="shiftWeek(7)" title="Go to next week">Next ▶</button>
+              <select id="savedWeeksSelect" onchange="handleWeekChange(this.value)" title="Jump to any saved week" style="width:auto; padding:4px 8px; font-size:0.75rem; font-weight:600; background:var(--primary-soft); color:var(--primary); border-color:#bfdbfe;"></select>
+            </div>
+          </div>
+          <div class="card-body" style="padding: 0;">
+            <div class="calendar-wrap">
+              <table class="calendar-table" id="weeklyCalendarTable"></table>
+            </div>
+          </div>
+        </div>
+
+        <!-- BOTTOM SPLIT: TERRITORY MAP & DAY-BY-DAY EFFICIENCY BREAKDOWN -->
+        <div class="bottom-grid">
+          <!-- TERRITORY PROXIMITY MAP -->
+          <div class="card" id="territoryMapCard">
+            <div class="card-header">
+              <div class="card-title">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+                Territory Map (East of the Rockies)
+              </div>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <button type="button" class="btn-outline" style="padding:4px 8px; font-size:0.72rem;" onclick="activateMapPinMode('job')">Pin Job on Map</button>
+                <button type="button" class="btn-outline" id="mapFullscreenBtn" style="padding:4px 8px; font-size:0.72rem;" onclick="toggleMapFullscreen()" title="Expand or exit full-screen map (Esc)">⛶ Full Screen</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="map-container">
+                <div class="pin-banner" id="pinModeBanner">
+                  <span id="pinModeText">Click anywhere on the grid to place location.</span>
+                  <button type="button" onclick="cancelMapPinMode()" style="padding:2px 8px; font-size:0.72rem; background:#fff; border:1px solid #d97706; color:#92400e;">Cancel</button>
+                </div>
+                <svg id="territorySvg" class="map-svg" viewBox="0 0 560 440" xmlns="http://www.w3.org/2000/svg"></svg>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:12px; margin-top:10px; font-size:0.75rem; color:var(--text-muted);">
+                <span><strong>● Circle:</strong> Tech Home Base</span>
+                <span><strong>■ Square:</strong> Job Site</span>
+                <span><strong>- - Dashed Line:</strong> Assigned Dispatch Route</span>
+              </div>
+              <div id="routeDistanceSummary" style="margin-top:10px; display:flex; flex-direction:column; gap:6px; font-size:0.78rem; color:var(--text-muted);"></div>
+            </div>
+          </div>
+
+          <!-- DAY-BY-DAY BREAKDOWN -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2.2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                Day-by-Day Dispatch Rationale
+              </div>
+              <span class="badge badge-amber" id="efficiencyBadge">Closest Tech Logic</span>
+            </div>
+            <div class="card-body">
+              <div class="day-timeline" id="dayByDayContainer"></div>
+              <div class="unscheduled-box" id="unscheduledBox"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: SERVICE JOBS & WORK ORDERS -->
+      <div class="stack right-rail">
+        <!-- CARD 2: JOBS / WORK ORDERS -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+              2. Service Jobs &amp; Duration
+            </div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button type="button" class="btn-outline" style="padding:4px 8px; font-size:0.72rem;" onclick="copyJobsFromPreviousWeek()" title="Copy uncompleted or recurring jobs from the previous week">Copy Prev Week</button>
+              <button type="button" class="btn-outline" style="padding:4px 8px; font-size:0.72rem;" onclick="clearAllJobs(true)" title="Remove all jobs from queue">Clear All</button>
+              <span class="badge badge-green" id="jobCountBadge">0 Jobs</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <form id="jobForm" onsubmit="handleAddJob(event)" class="form-grid" style="margin-bottom: 14px;">
+              <div>
+                <label class="field-label" for="jobRequestNum">Request / WO #</label>
+                <input type="text" id="jobRequestNum" placeholder="e.g., REQ-1042" />
+              </div>
+              <div>
+                <label class="field-label" for="jobPriority">Urgency / Priority</label>
+                <select id="jobPriority">
+                  <option value="1">1 - Critical / Emergency</option>
+                  <option value="2">2 - Urgent / High</option>
+                  <option value="3" selected>3 - Standard</option>
+                  <option value="4">4 - Low / Flexible</option>
+                </select>
+              </div>
+              <div class="form-full">
+                <label class="field-label" for="jobTitle">Job / Customer Name</label>
+                <input type="text" id="jobTitle" placeholder="e.g., Acme Corp — Site Visit" required />
+              </div>
+              <div class="form-full" style="display:grid; grid-template-columns: repeat(3, 1fr); gap:8px;">
+                <div>
+                  <label class="field-label" for="jobWorkDays">Work Days</label>
+                  <select id="jobWorkDays">
+                    <option value="1" selected>1 Work Day</option>
+                    <option value="2">2 Work Days</option>
+                    <option value="3">3 Work Days</option>
+                    <option value="4">4 Work Days</option>
+                    <option value="5">5 Work Days</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="jobTravelOutDays">Travel Out</label>
+                  <select id="jobTravelOutDays">
+                    <option value="0" selected>0 Days (Same-Day)</option>
+                    <option value="1">1 Travel Day</option>
+                    <option value="2">2 Travel Days</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="jobReturnDays">Return Travel</label>
+                  <select id="jobReturnDays">
+                    <option value="0" selected>0 Days (Same-Day)</option>
+                    <option value="1">1 Return Day</option>
+                    <option value="2">2 Return Days</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="jobTechsNeeded">Techs Needed</label>
+                <select id="jobTechsNeeded">
+                  <option value="1" selected>1 Tech</option>
+                  <option value="2">2 Techs</option>
+                  <option value="3">3 Techs</option>
+                  <option value="4">4 Techs</option>
+                  <option value="5">5 Techs (Full Crew)</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="jobBillingType">Billing / Coverage</label>
+                <select id="jobBillingType">
+                  <option value="Customer Pay" selected>Customer Pay</option>
+                  <option value="Warranty">Warranty</option>
+                </select>
+              </div>
+              <div class="form-full">
+                <label class="field-label" for="jobStartDay">Start Day / Date</label>
+                <select id="jobStartDay">
+                  <option value="auto" selected>Auto (Earliest Available Fit)</option>
+                  <option value="0">Monday</option>
+                  <option value="1">Tuesday</option>
+                  <option value="2">Wednesday</option>
+                  <option value="3">Thursday</option>
+                  <option value="4">Friday</option>
+                </select>
+              </div>
+              <div class="form-full">
+                <label class="field-label" for="jobLocLabel">Job Site Address</label>
+                <input type="text" id="jobLocLabel" list="usCitiesList" placeholder="e.g., 450 S Tryon St, Charlotte, NC 28202" required />
+              </div>
+              <div class="form-full">
+                <button type="submit" class="btn-success" style="width:100%;">+ Add Job to Queue</button>
+              </div>
+            </form>
+
+            <!-- Offline City Autocomplete Datalist -->
+            <datalist id="usCitiesList"></datalist>
+
+            <div class="entity-list" id="jobList" style="max-height: 440px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast" id="toastBox"></div>
+
+  <script>
+    /* --------------------------------------------------------------------------
+       STATE & CONSTANTS
+       -------------------------------------------------------------------------- */
+    const STORAGE_KEY = 'field_dispatch_offline_v3';
+    const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+    const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+
+    // Map bounds covering everything East of the Rockies (-106.5W Front Range to -66.5W Maine; 24.5N Key West to 49.0N Northern Border)
+    const MAP_BOUNDS = {
+      minLon: -106.5,
+      maxLon: -66.5,
+      minLat: 24.5,
+      maxLat: 49.0
+    };
+
+    // Built-in Offline City Coordinate Database (160+ major cities across all states East of the Rockies)
+    const ZONE_PRESETS = [
+      // Texas
+      { label: 'Dallas, TX', lat: 32.78, lon: -96.80 },
+      { label: 'Fort Worth, TX', lat: 32.75, lon: -97.33 },
+      { label: 'Plano, TX', lat: 33.02, lon: -96.70 },
+      { label: 'Arlington, TX', lat: 32.74, lon: -97.11 },
+      { label: 'Denton, TX', lat: 33.21, lon: -97.13 },
+      { label: 'Waco, TX', lat: 31.55, lon: -97.15 },
+      { label: 'Tyler, TX', lat: 32.35, lon: -95.30 },
+      { label: 'Houston, TX', lat: 29.76, lon: -95.37 },
+      { label: 'Austin, TX', lat: 30.27, lon: -97.74 },
+      { label: 'San Antonio, TX', lat: 29.42, lon: -98.49 },
+      { label: 'Corpus Christi, TX', lat: 27.80, lon: -97.40 },
+      { label: 'McAllen, TX', lat: 26.20, lon: -98.23 },
+      { label: 'Lubbock, TX', lat: 33.58, lon: -101.85 },
+      { label: 'Amarillo, TX', lat: 35.22, lon: -101.83 },
+      { label: 'El Paso, TX', lat: 31.76, lon: -106.49 },
+      { label: 'Midland, TX', lat: 31.99, lon: -102.08 },
+      // Front Range / Plains (CO, NM, WY, MT, ND, SD, NE, KS, OK)
+      { label: 'Denver, CO', lat: 39.74, lon: -104.99 },
+      { label: 'Colorado Springs, CO', lat: 38.83, lon: -104.82 },
+      { label: 'Fort Collins, CO', lat: 40.59, lon: -105.08 },
+      { label: 'Albuquerque, NM', lat: 35.08, lon: -106.65 },
+      { label: 'Santa Fe, NM', lat: 35.69, lon: -105.94 },
+      { label: 'Cheyenne, WY', lat: 41.14, lon: -104.82 },
+      { label: 'Casper, WY', lat: 42.85, lon: -106.33 },
+      { label: 'Billings, MT', lat: 45.78, lon: -108.50 },
+      { label: 'Fargo, ND', lat: 46.88, lon: -96.79 },
+      { label: 'Bismarck, ND', lat: 46.81, lon: -100.78 },
+      { label: 'Sioux Falls, SD', lat: 43.55, lon: -96.73 },
+      { label: 'Rapid City, SD', lat: 44.08, lon: -103.23 },
+      { label: 'Omaha, NE', lat: 41.26, lon: -95.93 },
+      { label: 'Lincoln, NE', lat: 40.81, lon: -96.70 },
+      { label: 'Wichita, KS', lat: 37.69, lon: -97.34 },
+      { label: 'Overland Park, KS', lat: 38.98, lon: -94.67 },
+      { label: 'Topeka, KS', lat: 39.05, lon: -95.68 },
+      { label: 'Oklahoma City, OK', lat: 35.47, lon: -97.52 },
+      { label: 'Tulsa, OK', lat: 36.15, lon: -95.99 },
+      // Midwest & Great Lakes (MN, IA, MO, AR, LA, WI, IL, MI, IN, OH, KY, TN, MS, AL)
+      { label: 'Minneapolis, MN', lat: 44.98, lon: -93.27 },
+      { label: 'St. Paul, MN', lat: 44.95, lon: -93.09 },
+      { label: 'Duluth, MN', lat: 46.79, lon: -92.10 },
+      { label: 'Des Moines, IA', lat: 41.59, lon: -93.62 },
+      { label: 'Cedar Rapids, IA', lat: 41.98, lon: -91.67 },
+      { label: 'Kansas City, MO', lat: 39.10, lon: -94.58 },
+      { label: 'St. Louis, MO', lat: 38.63, lon: -90.20 },
+      { label: 'Springfield, MO', lat: 37.21, lon: -93.29 },
+      { label: 'Little Rock, AR', lat: 34.75, lon: -92.29 },
+      { label: 'Fayetteville, AR', lat: 36.08, lon: -94.17 },
+      { label: 'New Orleans, LA', lat: 29.95, lon: -90.07 },
+      { label: 'Baton Rouge, LA', lat: 30.45, lon: -91.19 },
+      { label: 'Shreveport, LA', lat: 32.53, lon: -93.75 },
+      { label: 'Lafayette, LA', lat: 30.22, lon: -92.02 },
+      { label: 'Milwaukee, WI', lat: 43.04, lon: -87.91 },
+      { label: 'Madison, WI', lat: 43.07, lon: -89.40 },
+      { label: 'Beloit, WI', lat: 42.51, lon: -89.03 },
+      { label: 'Janesville, WI', lat: 42.68, lon: -89.02 },
+      { label: 'Green Bay, WI', lat: 44.51, lon: -88.02 },
+      { label: 'Chicago, IL', lat: 41.88, lon: -87.63 },
+      { label: 'Naperville, IL', lat: 41.75, lon: -88.15 },
+      { label: 'Peoria, IL', lat: 40.69, lon: -89.59 },
+      { label: 'Rockford, IL', lat: 42.27, lon: -89.09 },
+      { label: 'Detroit, MI', lat: 42.33, lon: -83.05 },
+      { label: 'Grand Rapids, MI', lat: 42.96, lon: -85.67 },
+      { label: 'Lansing, MI', lat: 42.73, lon: -84.56 },
+      { label: 'Ann Arbor, MI', lat: 42.28, lon: -83.74 },
+      { label: 'Indianapolis, IN', lat: 39.77, lon: -86.16 },
+      { label: 'Fort Wayne, IN', lat: 41.08, lon: -85.14 },
+      { label: 'Evansville, IN', lat: 37.97, lon: -87.57 },
+      { label: 'Columbus, OH', lat: 39.96, lon: -83.00 },
+      { label: 'Cleveland, OH', lat: 41.50, lon: -81.69 },
+      { label: 'Cincinnati, OH', lat: 39.10, lon: -84.51 },
+      { label: 'Toledo, OH', lat: 41.65, lon: -83.54 },
+      { label: 'Akron, OH', lat: 41.08, lon: -81.52 },
+      { label: 'Dayton, OH', lat: 39.76, lon: -84.19 },
+      { label: 'Louisville, KY', lat: 38.25, lon: -85.76 },
+      { label: 'Lexington, KY', lat: 38.04, lon: -84.50 },
+      { label: 'Bowling Green, KY', lat: 36.99, lon: -86.44 },
+      { label: 'Nashville, TN', lat: 36.16, lon: -86.78 },
+      { label: 'Franklin, TN', lat: 35.93, lon: -86.87 },
+      { label: 'Murfreesboro, TN', lat: 35.85, lon: -86.39 },
+      { label: 'Brentwood, TN', lat: 36.03, lon: -86.78 },
+      { label: 'Clarksville, TN', lat: 36.53, lon: -87.36 },
+      { label: 'Jackson, TN', lat: 35.61, lon: -88.81 },
+      { label: 'Johnson City, TN', lat: 36.31, lon: -82.35 },
+      { label: 'Kingsport, TN', lat: 36.55, lon: -82.56 },
+      { label: 'Memphis, TN', lat: 35.15, lon: -90.05 },
+      { label: 'Knoxville, TN', lat: 35.96, lon: -83.92 },
+      { label: 'Chattanooga, TN', lat: 35.05, lon: -85.31 },
+      { label: 'Jackson, MS', lat: 32.30, lon: -90.18 },
+      { label: 'Gulfport, MS', lat: 30.37, lon: -89.09 },
+      { label: 'Birmingham, AL', lat: 33.52, lon: -86.81 },
+      { label: 'Montgomery, AL', lat: 32.38, lon: -86.30 },
+      { label: 'Mobile, AL', lat: 30.69, lon: -88.04 },
+      { label: 'Huntsville, AL', lat: 34.73, lon: -86.59 },
+      { label: 'Tuscaloosa, AL', lat: 33.21, lon: -87.57 },
+      // Southeast (FL, GA, SC, NC, VA, WV)
+      { label: 'Jacksonville, FL', lat: 30.33, lon: -81.66 },
+      { label: 'St. Augustine, FL', lat: 29.90, lon: -81.31 },
+      { label: 'Palm Bay, FL', lat: 28.03, lon: -80.59 },
+      { label: 'Melbourne, FL', lat: 28.08, lon: -80.61 },
+      { label: 'Orlando, FL', lat: 28.54, lon: -81.38 },
+      { label: 'Daytona Beach, FL', lat: 29.21, lon: -81.02 },
+      { label: 'Gainesville, FL', lat: 29.65, lon: -82.32 },
+      { label: 'Tallahassee, FL', lat: 30.44, lon: -84.28 },
+      { label: 'Tampa, FL', lat: 27.95, lon: -82.46 },
+      { label: 'St. Petersburg, FL', lat: 27.77, lon: -82.64 },
+      { label: 'Sarasota, FL', lat: 27.34, lon: -82.53 },
+      { label: 'Fort Myers, FL', lat: 26.64, lon: -81.87 },
+      { label: 'West Palm Beach, FL', lat: 26.71, lon: -80.05 },
+      { label: 'Fort Lauderdale, FL', lat: 26.12, lon: -80.14 },
+      { label: 'Miami, FL', lat: 25.76, lon: -80.19 },
+      { label: 'Pensacola, FL', lat: 30.42, lon: -87.22 },
+      { label: 'Atlanta, GA', lat: 33.75, lon: -84.39 },
+      { label: 'Alpharetta, GA', lat: 34.08, lon: -84.29 },
+      { label: 'Marietta, GA', lat: 33.95, lon: -84.55 },
+      { label: 'Savannah, GA', lat: 32.08, lon: -81.09 },
+      { label: 'Augusta, GA', lat: 33.47, lon: -82.01 },
+      { label: 'Macon, GA', lat: 32.84, lon: -83.63 },
+      { label: 'Columbus, GA', lat: 32.46, lon: -84.99 },
+      { label: 'Columbia, SC', lat: 34.00, lon: -81.03 },
+      { label: 'Charleston, SC', lat: 32.78, lon: -79.93 },
+      { label: 'Greenville, SC', lat: 34.85, lon: -82.40 },
+      { label: 'Spartanburg, SC', lat: 34.95, lon: -81.93 },
+      { label: 'Myrtle Beach, SC', lat: 33.69, lon: -78.89 },
+      { label: 'Rock Hill, SC', lat: 34.92, lon: -81.03 },
+      { label: 'West End, NC', lat: 35.24, lon: -79.55 },
+      { label: 'Pinehurst, NC', lat: 35.19, lon: -79.47 },
+      { label: 'Southern Pines, NC', lat: 35.17, lon: -79.39 },
+      { label: 'Salisbury, NC', lat: 35.67, lon: -80.47 },
+      { label: 'Charlotte, NC', lat: 35.23, lon: -80.84 },
+      { label: 'Concord, NC', lat: 35.41, lon: -80.58 },
+      { label: 'Raleigh, NC', lat: 35.78, lon: -78.64 },
+      { label: 'Cary, NC', lat: 35.79, lon: -78.78 },
+      { label: 'Apex, NC', lat: 35.73, lon: -78.85 },
+      { label: 'Durham, NC', lat: 35.99, lon: -78.90 },
+      { label: 'Chapel Hill, NC', lat: 35.91, lon: -79.06 },
+      { label: 'Greensboro, NC', lat: 36.07, lon: -79.79 },
+      { label: 'High Point, NC', lat: 35.96, lon: -80.01 },
+      { label: 'Winston-Salem, NC', lat: 36.10, lon: -80.24 },
+      { label: 'Fayetteville, NC', lat: 35.05, lon: -78.88 },
+      { label: 'Wilmington, NC', lat: 34.21, lon: -77.89 },
+      { label: 'Asheville, NC', lat: 35.60, lon: -82.55 },
+      { label: 'Greenville, NC', lat: 35.61, lon: -77.37 },
+      { label: 'Hickory, NC', lat: 35.73, lon: -81.34 },
+      { label: 'Trenton, NJ', lat: 40.22, lon: -74.76 },
+      { label: 'New York, NY', lat: 40.71, lon: -74.01 },
+      { label: 'Buffalo, NY', lat: 42.89, lon: -78.88 },
+      { label: 'Rochester, NY', lat: 43.16, lon: -77.61 },
+      { label: 'Syracuse, NY', lat: 43.05, lon: -76.15 },
+      { label: 'Albany, NY', lat: 42.65, lon: -73.76 },
+      { label: 'Hartford, CT', lat: 41.76, lon: -72.67 },
+      { label: 'New Haven, CT', lat: 41.31, lon: -72.93 },
+      { label: 'Stamford, CT', lat: 41.05, lon: -73.54 },
+      { label: 'Providence, RI', lat: 41.82, lon: -71.41 },
+      { label: 'Boston, MA', lat: 42.36, lon: -71.06 },
+      { label: 'Worcester, MA', lat: 42.26, lon: -71.80 },
+      { label: 'Springfield, MA', lat: 42.10, lon: -72.59 },
+      { label: 'Burlington, VT', lat: 44.48, lon: -73.21 },
+      { label: 'Manchester, NH', lat: 42.99, lon: -71.45 },
+      { label: 'Portland, ME', lat: 43.66, lon: -70.26 },
+      { label: 'Bangor, ME', lat: 44.80, lon: -68.77 }
+    ];
+
+    // 3-Digit ZIP Prefix Lookup for Instant Offline Street-Address Resolution (All East-of-Rockies States)
+    const ZIP3_CENTERS = {
+      // Northeast & New England (010-149)
+      '010': { city: 'Springfield, MA', lat: 42.10, lon: -72.59 },
+      '016': { city: 'Worcester, MA', lat: 42.26, lon: -71.80 },
+      '021': { city: 'Boston, MA', lat: 42.36, lon: -71.06 },
+      '029': { city: 'Providence, RI', lat: 41.82, lon: -71.41 },
+      '031': { city: 'Manchester, NH', lat: 42.99, lon: -71.45 },
+      '041': { city: 'Portland, ME', lat: 43.66, lon: -70.26 },
+      '054': { city: 'Burlington, VT', lat: 44.48, lon: -73.21 },
+      '061': { city: 'Hartford, CT', lat: 41.76, lon: -72.67 },
+      '065': { city: 'New Haven, CT', lat: 41.31, lon: -72.93 },
+      '069': { city: 'Stamford, CT', lat: 41.05, lon: -73.54 },
+      '070': { city: 'Newark/North NJ', lat: 40.74, lon: -74.17 },
+      '086': { city: 'Trenton, NJ', lat: 40.22, lon: -74.76 },
+      '100': { city: 'New York, NY', lat: 40.71, lon: -74.01 },
+      '112': { city: 'Brooklyn/NYC, NY', lat: 40.68, lon: -73.94 },
+      '122': { city: 'Albany, NY', lat: 42.65, lon: -73.76 },
+      '132': { city: 'Syracuse, NY', lat: 43.05, lon: -76.15 },
+      '142': { city: 'Buffalo, NY', lat: 42.89, lon: -78.88 },
+      '146': { city: 'Rochester, NY', lat: 43.16, lon: -77.61 },
+      // Mid-Atlantic (150-269)
+      '152': { city: 'Pittsburgh, PA', lat: 40.44, lon: -80.00 },
+      '171': { city: 'Harrisburg, PA', lat: 40.27, lon: -76.88 },
+      '181': { city: 'Allentown, PA', lat: 40.60, lon: -75.49 },
+      '191': { city: 'Philadelphia, PA', lat: 39.95, lon: -75.17 },
+      '198': { city: 'Wilmington, DE', lat: 39.74, lon: -75.55 },
+      '200': { city: 'Washington, DC', lat: 38.91, lon: -77.04 },
+      '212': { city: 'Baltimore, MD', lat: 39.29, lon: -76.61 },
+      '222': { city: 'Arlington/NoVA, VA', lat: 38.88, lon: -77.10 },
+      '232': { city: 'Richmond, VA', lat: 37.54, lon: -77.44 },
+      '234': { city: 'Virginia Beach, VA', lat: 36.85, lon: -75.98 },
+      '240': { city: 'Roanoke, VA', lat: 37.27, lon: -79.94 },
+      '253': { city: 'Charleston, WV', lat: 38.35, lon: -81.63 },
+      '265': { city: 'Morgantown, WV', lat: 39.63, lon: -79.96 },
+      // North Carolina (270-289)
+      '270': { city: 'Winston-Salem Area, NC', lat: 36.12, lon: -80.35 },
+      '271': { city: 'Winston-Salem, NC', lat: 36.10, lon: -80.24 },
+      '272': { city: 'High Point/Piedmont, NC', lat: 35.96, lon: -79.95 },
+      '273': { city: 'Pinehurst/West End Area, NC', lat: 35.24, lon: -79.55 },
+      '274': { city: 'Greensboro, NC', lat: 36.07, lon: -79.79 },
+      '275': { city: 'Raleigh/Cary Area, NC', lat: 35.79, lon: -78.78 },
+      '276': { city: 'Raleigh, NC', lat: 35.78, lon: -78.64 },
+      '277': { city: 'Durham, NC', lat: 35.99, lon: -78.90 },
+      '278': { city: 'Rocky Mount/Greenville, NC', lat: 35.75, lon: -77.60 },
+      '280': { city: 'Concord/Salisbury Area, NC', lat: 35.50, lon: -80.55 },
+      '281': { city: 'Salisbury/Monroe Area, NC', lat: 35.55, lon: -80.47 },
+      '282': { city: 'Charlotte, NC', lat: 35.23, lon: -80.84 },
+      '283': { city: 'Fayetteville/Pinehurst, NC', lat: 35.10, lon: -79.10 },
+      '284': { city: 'Wilmington, NC', lat: 34.21, lon: -77.89 },
+      '285': { city: 'New Bern/Jacksonville, NC', lat: 34.85, lon: -77.25 },
+      '286': { city: 'Hickory/Boone, NC', lat: 35.73, lon: -81.34 },
+      '287': { city: 'Asheville Area, NC', lat: 35.55, lon: -82.55 },
+      '288': { city: 'Asheville, NC', lat: 35.60, lon: -82.55 },
+      // South Carolina (290-299)
+      '290': { city: 'Columbia Area, SC', lat: 34.05, lon: -80.95 },
+      '292': { city: 'Columbia, SC', lat: 34.00, lon: -81.03 },
+      '293': { city: 'Spartanburg, SC', lat: 34.95, lon: -81.93 },
+      '294': { city: 'Charleston, SC', lat: 32.78, lon: -79.93 },
+      '295': { city: 'Myrtle Beach/Florence, SC', lat: 33.90, lon: -79.30 },
+      '296': { city: 'Greenville, SC', lat: 34.85, lon: -82.40 },
+      '297': { city: 'Rock Hill, SC', lat: 34.92, lon: -81.03 },
+      // Georgia (300-319)
+      '300': { city: 'Metro Atlanta, GA', lat: 33.88, lon: -84.25 },
+      '303': { city: 'Atlanta, GA', lat: 33.75, lon: -84.39 },
+      '309': { city: 'Augusta, GA', lat: 33.47, lon: -82.01 },
+      '312': { city: 'Macon, GA', lat: 32.84, lon: -83.63 },
+      '314': { city: 'Savannah, GA', lat: 32.08, lon: -81.09 },
+      '319': { city: 'Columbus, GA', lat: 32.46, lon: -84.99 },
+      // Florida (320-349)
+      '320': { city: 'St. Augustine/NE FL', lat: 30.05, lon: -81.55 },
+      '321': { city: 'Daytona Beach, FL', lat: 29.21, lon: -81.02 },
+      '322': { city: 'Jacksonville, FL', lat: 30.33, lon: -81.66 },
+      '323': { city: 'Tallahassee, FL', lat: 30.44, lon: -84.28 },
+      '325': { city: 'Pensacola, FL', lat: 30.42, lon: -87.22 },
+      '326': { city: 'Gainesville, FL', lat: 29.65, lon: -82.32 },
+      '327': { city: 'Sanford/North Orlando, FL', lat: 28.75, lon: -81.32 },
+      '328': { city: 'Orlando, FL', lat: 28.54, lon: -81.38 },
+      '329': { city: 'Palm Bay/Melbourne, FL', lat: 28.05, lon: -80.60 },
+      '330': { city: 'Hollywood/South FL', lat: 26.01, lon: -80.15 },
+      '331': { city: 'Miami, FL', lat: 25.76, lon: -80.19 },
+      '333': { city: 'Fort Lauderdale, FL', lat: 26.12, lon: -80.14 },
+      '334': { city: 'West Palm Beach, FL', lat: 26.71, lon: -80.05 },
+      '335': { city: 'Brandon/East Tampa, FL', lat: 27.94, lon: -82.29 },
+      '336': { city: 'Tampa, FL', lat: 27.95, lon: -82.46 },
+      '337': { city: 'St. Petersburg, FL', lat: 27.77, lon: -82.64 },
+      '339': { city: 'Fort Myers, FL', lat: 26.64, lon: -81.87 },
+      '342': { city: 'Sarasota, FL', lat: 27.34, lon: -82.53 },
+      '347': { city: 'Kissimmee/Orlando South, FL', lat: 28.30, lon: -81.41 },
+      // Deep South & Mid-South (350-399)
+      '352': { city: 'Birmingham, AL', lat: 33.52, lon: -86.81 },
+      '354': { city: 'Tuscaloosa, AL', lat: 33.21, lon: -87.57 },
+      '358': { city: 'Huntsville, AL', lat: 34.73, lon: -86.59 },
+      '361': { city: 'Montgomery, AL', lat: 32.38, lon: -86.30 },
+      '366': { city: 'Mobile, AL', lat: 30.69, lon: -88.04 },
+      '370': { city: 'Franklin/Murfreesboro, TN', lat: 35.93, lon: -86.87 },
+      '371': { city: 'Clarksville/Middle TN', lat: 36.30, lon: -87.10 },
+      '372': { city: 'Nashville, TN', lat: 36.16, lon: -86.78 },
+      '373': { city: 'Cleveland/SE TN', lat: 35.16, lon: -84.88 },
+      '374': { city: 'Chattanooga, TN', lat: 35.05, lon: -85.31 },
+      '376': { city: 'Johnson City/Tri-Cities, TN', lat: 36.31, lon: -82.35 },
+      '379': { city: 'Knoxville, TN', lat: 35.96, lon: -83.92 },
+      '380': { city: 'West TN / Memphis Suburbs', lat: 35.25, lon: -89.65 },
+      '381': { city: 'Memphis, TN', lat: 35.15, lon: -90.05 },
+      '383': { city: 'Jackson, TN', lat: 35.61, lon: -88.81 },
+      '392': { city: 'Jackson, MS', lat: 32.30, lon: -90.18 },
+      '395': { city: 'Gulfport, MS', lat: 30.37, lon: -89.09 },
+      // Ohio Valley & Great Lakes (400-569)
+      '402': { city: 'Louisville, KY', lat: 38.25, lon: -85.76 },
+      '405': { city: 'Lexington, KY', lat: 38.04, lon: -84.50 },
+      '432': { city: 'Columbus, OH', lat: 39.96, lon: -83.00 },
+      '436': { city: 'Toledo, OH', lat: 41.65, lon: -83.54 },
+      '441': { city: 'Cleveland, OH', lat: 41.50, lon: -81.69 },
+      '443': { city: 'Akron, OH', lat: 41.08, lon: -81.52 },
+      '452': { city: 'Cincinnati, OH', lat: 39.10, lon: -84.51 },
+      '454': { city: 'Dayton, OH', lat: 39.76, lon: -84.19 },
+      '462': { city: 'Indianapolis, IN', lat: 39.77, lon: -86.16 },
+      '468': { city: 'Fort Wayne, IN', lat: 41.08, lon: -85.14 },
+      '477': { city: 'Evansville, IN', lat: 37.97, lon: -87.57 },
+      '481': { city: 'Ann Arbor, MI', lat: 42.28, lon: -83.74 },
+      '482': { city: 'Detroit, MI', lat: 42.33, lon: -83.05 },
+      '489': { city: 'Lansing, MI', lat: 42.73, lon: -84.56 },
+      '495': { city: 'Grand Rapids, MI', lat: 42.96, lon: -85.67 },
+      '503': { city: 'Des Moines, IA', lat: 41.59, lon: -93.62 },
+      '524': { city: 'Cedar Rapids, IA', lat: 41.98, lon: -91.67 },
+      '532': { city: 'Milwaukee, WI', lat: 43.04, lon: -87.91 },
+      '535': { city: 'Beloit/Janesville, WI', lat: 42.55, lon: -89.03 },
+      '537': { city: 'Madison, WI', lat: 43.07, lon: -89.40 },
+      '543': { city: 'Green Bay, WI', lat: 44.51, lon: -88.02 },
+      '551': { city: 'St. Paul, MN', lat: 44.95, lon: -93.09 },
+      '554': { city: 'Minneapolis, MN', lat: 44.98, lon: -93.27 },
+      // Plains, Illinois, Missouri, Arkansas & Louisiana (570-749)
+      '571': { city: 'Sioux Falls, SD', lat: 43.55, lon: -96.73 },
+      '577': { city: 'Rapid City, SD', lat: 44.08, lon: -103.23 },
+      '581': { city: 'Fargo, ND', lat: 46.88, lon: -96.79 },
+      '585': { city: 'Bismarck, ND', lat: 46.81, lon: -100.78 },
+      '606': { city: 'Chicago, IL', lat: 41.88, lon: -87.63 },
+      '616': { city: 'Peoria, IL', lat: 40.69, lon: -89.59 },
+      '631': { city: 'St. Louis, MO', lat: 38.63, lon: -90.20 },
+      '641': { city: 'Kansas City, MO', lat: 39.10, lon: -94.58 },
+      '658': { city: 'Springfield, MO', lat: 37.21, lon: -93.29 },
+      '662': { city: 'Overland Park, KS', lat: 38.98, lon: -94.67 },
+      '666': { city: 'Topeka, KS', lat: 39.05, lon: -95.68 },
+      '672': { city: 'Wichita, KS', lat: 37.69, lon: -97.34 },
+      '681': { city: 'Omaha, NE', lat: 41.26, lon: -95.93 },
+      '685': { city: 'Lincoln, NE', lat: 40.81, lon: -96.70 },
+      '701': { city: 'New Orleans, LA', lat: 29.95, lon: -90.07 },
+      '708': { city: 'Baton Rouge, LA', lat: 30.45, lon: -91.19 },
+      '711': { city: 'Shreveport, LA', lat: 32.53, lon: -93.75 },
+      '722': { city: 'Little Rock, AR', lat: 34.75, lon: -92.29 },
+      '727': { city: 'Fayetteville, AR', lat: 36.08, lon: -94.17 },
+      '731': { city: 'Oklahoma City, OK', lat: 35.47, lon: -97.52 },
+      '741': { city: 'Tulsa, OK', lat: 36.15, lon: -95.99 },
+      // Texas (750-799)
+      '750': { city: 'Plano/Dallas Area, TX', lat: 33.02, lon: -96.75 },
+      '751': { city: 'Mesquite/Dallas Area, TX', lat: 32.72, lon: -96.55 },
+      '752': { city: 'Dallas, TX', lat: 32.78, lon: -96.80 },
+      '753': { city: 'Dallas, TX', lat: 32.78, lon: -96.80 },
+      '754': { city: 'Greenville/NE TX', lat: 33.14, lon: -96.11 },
+      '755': { city: 'Texarkana, TX', lat: 33.43, lon: -94.05 },
+      '756': { city: 'Longview, TX', lat: 32.50, lon: -94.74 },
+      '757': { city: 'Tyler, TX', lat: 32.35, lon: -95.30 },
+      '758': { city: 'Palestine, TX', lat: 31.76, lon: -95.63 },
+      '759': { city: 'Lufkin, TX', lat: 31.34, lon: -94.73 },
+      '760': { city: 'Arlington/DFW, TX', lat: 32.74, lon: -97.11 },
+      '761': { city: 'Fort Worth, TX', lat: 32.75, lon: -97.33 },
+      '762': { city: 'Denton, TX', lat: 33.21, lon: -97.13 },
+      '763': { city: 'Wichita Falls, TX', lat: 33.91, lon: -98.49 },
+      '765': { city: 'Temple/Killeen, TX', lat: 31.10, lon: -97.34 },
+      '767': { city: 'Waco, TX', lat: 31.55, lon: -97.15 },
+      '770': { city: 'Houston, TX', lat: 29.76, lon: -95.37 },
+      '773': { city: 'North Houston, TX', lat: 30.10, lon: -95.45 },
+      '774': { city: 'Katy/Sugar Land, TX', lat: 29.75, lon: -95.75 },
+      '775': { city: 'Galveston/Pasadena, TX', lat: 29.55, lon: -95.10 },
+      '778': { city: 'College Station, TX', lat: 30.63, lon: -96.33 },
+      '780': { city: 'San Antonio Area, TX', lat: 29.50, lon: -98.55 },
+      '782': { city: 'San Antonio, TX', lat: 29.42, lon: -98.49 },
+      '784': { city: 'Corpus Christi, TX', lat: 27.80, lon: -97.40 },
+      '786': { city: 'Round Rock/Austin Area, TX', lat: 30.50, lon: -97.68 },
+      '787': { city: 'Austin, TX', lat: 30.27, lon: -97.74 },
+      '791': { city: 'Amarillo, TX', lat: 35.22, lon: -101.83 },
+      '794': { city: 'Lubbock, TX', lat: 33.58, lon: -101.85 },
+      '797': { city: 'Midland/Odessa, TX', lat: 31.99, lon: -102.08 },
+      '799': { city: 'El Paso, TX', lat: 31.76, lon: -106.49 },
+      // Front Range Rockies (800-884)
+      '802': { city: 'Denver, CO', lat: 39.74, lon: -104.99 },
+      '805': { city: 'Fort Collins, CO', lat: 40.59, lon: -105.08 },
+      '809': { city: 'Colorado Springs, CO', lat: 38.83, lon: -104.82 },
+      '820': { city: 'Cheyenne, WY', lat: 41.14, lon: -104.82 },
+      '871': { city: 'Albuquerque, NM', lat: 35.08, lon: -106.65 },
+      '875': { city: 'Santa Fe, NM', lat: 35.69, lon: -105.94 }
+    };
+
+    // State Center Fallbacks for ALL 36 States East of the Rockies (+ DC)
+    const STATE_CENTERS = {
+      AL: { lat: 32.80, lon: -86.80 },
+      AR: { lat: 34.80, lon: -92.30 },
+      CO: { lat: 39.50, lon: -104.90 },
+      CT: { lat: 41.60, lon: -72.70 },
+      DC: { lat: 38.91, lon: -77.04 },
+      DE: { lat: 39.15, lon: -75.50 },
+      FL: { lat: 28.40, lon: -81.50 },
+      GA: { lat: 32.70, lon: -83.50 },
+      IA: { lat: 41.90, lon: -93.50 },
+      IL: { lat: 40.10, lon: -89.20 },
+      IN: { lat: 39.90, lon: -86.20 },
+      KS: { lat: 38.50, lon: -98.00 },
+      KY: { lat: 37.80, lon: -85.30 },
+      LA: { lat: 30.90, lon: -91.80 },
+      MA: { lat: 42.30, lon: -71.80 },
+      MD: { lat: 39.10, lon: -76.80 },
+      ME: { lat: 44.50, lon: -69.50 },
+      MI: { lat: 43.00, lon: -84.60 },
+      MN: { lat: 45.20, lon: -93.50 },
+      MO: { lat: 38.50, lon: -92.50 },
+      MS: { lat: 32.70, lon: -89.60 },
+      MT: { lat: 46.50, lon: -108.50 },
+      NC: { lat: 35.55, lon: -79.80 },
+      ND: { lat: 47.40, lon: -100.30 },
+      NE: { lat: 41.40, lon: -99.50 },
+      NH: { lat: 43.40, lon: -71.50 },
+      NJ: { lat: 40.20, lon: -74.50 },
+      NM: { lat: 35.10, lon: -106.00 },
+      NY: { lat: 42.60, lon: -75.50 },
+      OH: { lat: 40.30, lon: -82.80 },
+      OK: { lat: 35.50, lon: -97.50 },
+      PA: { lat: 40.80, lon: -77.60 },
+      RI: { lat: 41.70, lon: -71.50 },
+      SC: { lat: 33.85, lon: -80.90 },
+      SD: { lat: 44.30, lon: -99.80 },
+      TN: { lat: 35.80, lon: -86.30 },
+      TX: { lat: 31.50, lon: -97.50 },
+      VA: { lat: 37.50, lon: -78.60 },
+      VT: { lat: 44.10, lon: -72.70 },
+      WI: { lat: 44.20, lon: -89.60 },
+      WV: { lat: 38.60, lon: -80.60 },
+      WY: { lat: 42.80, lon: -106.30 }
+    };
+
+    const TECH_PALETTE = [
+      '#2563eb', // Royal Blue
+      '#059669', // Emerald
+      '#d97706', // Amber
+      '#7c3aed', // Violet
+      '#db2777', // Rose
+      '#0891b2', // Cyan
+      '#4f46e5', // Indigo
+      '#65a30d'  // Lime
+    ];
+
+    let appState = {
+      roadFactor: 1.25,
+      currentWeekKey: '',
+      weeks: {},
+      technicians: [],
+      jobs: [],
+      schedule: [],
+      unscheduled: []
+    };
+
+    let mapPinTarget = null; // 'job' | null
+
+    /* --------------------------------------------------------------------------
+       DEFAULT & SAMPLE DATA
+       -------------------------------------------------------------------------- */
+    function getDefaultTechnicians() {
+      return [
+        {
+          id: 'tech_ah',
+          name: 'AH',
+          skill: 'General',
+          locationLabel: 'Dallas, TX',
+          shortLocation: 'Dallas, TX',
+          x: 32.78,
+          y: -96.80,
+          availableDays: [0, 1, 2, 3, 4],
+          color: TECH_PALETTE[0]
+        },
+        {
+          id: 'tech_jj',
+          name: 'JJ',
+          skill: 'General',
+          locationLabel: 'West End, NC',
+          shortLocation: 'West End, NC',
+          x: 35.24,
+          y: -79.55,
+          availableDays: [0, 1, 2, 3, 4],
+          color: TECH_PALETTE[1]
+        },
+        {
+          id: 'tech_jc',
+          name: 'JC',
+          skill: 'General',
+          locationLabel: 'Jacksonville, FL',
+          shortLocation: 'Jacksonville, FL',
+          x: 30.33,
+          y: -81.66,
+          availableDays: [0, 1, 2, 3, 4],
+          color: TECH_PALETTE[2]
+        },
+        {
+          id: 'tech_mt',
+          name: 'MT',
+          skill: 'General',
+          locationLabel: 'Palm Bay, FL',
+          shortLocation: 'Palm Bay, FL',
+          x: 28.03,
+          y: -80.59,
+          availableDays: [0, 1, 2, 3, 4],
+          color: TECH_PALETTE[3]
+        },
+        {
+          id: 'tech_gp',
+          name: 'GP',
+          skill: 'General',
+          locationLabel: 'Salisbury, NC',
+          shortLocation: 'Salisbury, NC',
+          x: 35.67,
+          y: -80.47,
+          availableDays: [0, 1, 2, 3, 4],
+          color: TECH_PALETTE[4]
+        }
+      ];
+    }
+
+    function resetDefaultTechs() {
+      appState.technicians = getDefaultTechnicians();
+      runAutoSchedule(false);
+      showToast('Restored 5 default techs: AH (Dallas), JJ (West End), JC (Jacksonville), MT (Palm Bay), GP (Salisbury).');
+    }
+
+    function clearAllJobs(notify = true) {
+      appState.jobs = [];
+      appState.schedule = [];
+      appState.unscheduled = [];
+      runAutoSchedule(false);
+      if (notify) showToast('Job queue cleared. Ready to add your service jobs.');
+    }
+
+    /* --------------------------------------------------------------------------
+       CITY AUTOCOMPLETE, ADDRESS PARSER & MAP PINNING
+       -------------------------------------------------------------------------- */
+    function populateZoneDropdowns() {
+      const datalist = document.getElementById('usCitiesList');
+      if (!datalist) return;
+      datalist.innerHTML = ZONE_PRESETS
+        .map(z => `<option value="${escapeHtml(z.label)}"></option>`)
+        .join('');
+    }
+
+    function resolveAddressCoordinates(rawInput) {
+      const fullAddress = rawInput.trim();
+      const lower = fullAddress.toLowerCase();
+
+      // 1. Check if any known "City, ST" appears inside a full street address
+      for (const z of ZONE_PRESETS) {
+        const zLower = z.label.toLowerCase();
+        if (lower === zLower || lower.includes(zLower)) {
+          return {
+            fullLabel: fullAddress,
+            shortLabel: z.label,
+            lat: z.lat,
+            lon: z.lon
+          };
+        }
+      }
+
+      // 2. Check for a 5-digit US ZIP code anywhere in the address (uses 3-digit SCF prefix)
+      const zipMatch = fullAddress.match(/\b(\d{5})(?:-\d{4})?\b/);
+      if (zipMatch) {
+        const prefix3 = zipMatch[1].slice(0, 3);
+        if (ZIP3_CENTERS[prefix3]) {
+          const zc = ZIP3_CENTERS[prefix3];
+          return {
+            fullLabel: fullAddress,
+            shortLabel: zc.city,
+            lat: zc.lat,
+            lon: zc.lon
+          };
+        }
+      }
+
+      // 3. Extract city token before state abbreviation (e.g., "120 Oak Ave, Pinehurst, NC")
+      const cityStateRegex = /(?:^|,\s*)([a-zA-Z\s.-]+),\s*([A-Z]{2})\b/i;
+      const csMatch = fullAddress.match(cityStateRegex);
+      if (csMatch) {
+        const parsedCity = csMatch[1].trim();
+        const parsedState = csMatch[2].toUpperCase();
+        const cityMatch = ZONE_PRESETS.find(
+          z => z.label.toLowerCase() === `${parsedCity.toLowerCase()}, ${parsedState.toLowerCase()}`
+        );
+        if (cityMatch) {
+          return {
+            fullLabel: fullAddress,
+            shortLabel: cityMatch.label,
+            lat: cityMatch.lat,
+            lon: cityMatch.lon
+          };
+        }
+
+        if (STATE_CENTERS[parsedState]) {
+          const sc = STATE_CENTERS[parsedState];
+          let hash = 0;
+          for (let i = 0; i < parsedCity.length; i++) hash = ((hash << 5) - hash) + parsedCity.charCodeAt(i);
+          const offsetLat = ((Math.abs(hash) % 100) / 100 - 0.5) * 1.1;
+          const offsetLon = (((Math.abs(hash) >> 4) % 100) / 100 - 0.5) * 1.3;
+          return {
+            fullLabel: fullAddress,
+            shortLabel: `${parsedCity}, ${parsedState}`,
+            lat: Number((sc.lat + offsetLat).toFixed(2)),
+            lon: Number((sc.lon + offsetLon).toFixed(2))
+          };
+        }
+      }
+
+      // 4. Single city name match without state
+      const cityOnly = lower.split(',')[0].trim();
+      const partial = ZONE_PRESETS.find(z => z.label.toLowerCase().split(',')[0].trim() === cityOnly);
+      if (partial) {
+        return {
+          fullLabel: fullAddress,
+          shortLabel: partial.label,
+          lat: partial.lat,
+          lon: partial.lon
+        };
+      }
+
+      // 5. Fallback regional center
+      return {
+        fullLabel: fullAddress,
+        shortLabel: fullAddress.length > 26 ? fullAddress.slice(0, 24) + '…' : fullAddress,
+        lat: 33.50,
+        lon: -84.00
+      };
+    }
+
+    function activateMapPinMode(target) {
+      mapPinTarget = target;
+      const banner = document.getElementById('pinModeBanner');
+      const text = document.getElementById('pinModeText');
+      banner.style.display = 'flex';
+      text.textContent = 'PINNING JOB SITE: Click anywhere on the regional map below.';
+      document.getElementById('territorySvg').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function cancelMapPinMode() {
+      mapPinTarget = null;
+      document.getElementById('pinModeBanner').style.display = 'none';
+    }
+
+    function toggleMapFullscreen(forceState) {
+      const card = document.getElementById('territoryMapCard');
+      const btn = document.getElementById('mapFullscreenBtn');
+      if (!card || !btn) return;
+
+      const shouldBeFull = typeof forceState === 'boolean'
+        ? forceState
+        : !card.classList.contains('map-fullscreen');
+
+      if (shouldBeFull) {
+        card.classList.add('map-fullscreen');
+        btn.innerHTML = '✕ Exit Full Screen';
+        document.body.style.overflow = 'hidden';
+      } else {
+        card.classList.remove('map-fullscreen');
+        btn.innerHTML = '⛶ Full Screen';
+        document.body.style.overflow = '';
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const card = document.getElementById('territoryMapCard');
+        if (card && card.classList.contains('map-fullscreen')) {
+          toggleMapFullscreen(false);
+        }
+      }
+    });
+
+    function latLonToSvg(lat, lon) {
+      const normX = (lon - MAP_BOUNDS.minLon) / (MAP_BOUNDS.maxLon - MAP_BOUNDS.minLon);
+      const normY = (MAP_BOUNDS.maxLat - lat) / (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat);
+      return {
+        px: Math.max(35, Math.min(525, 35 + normX * 490)),
+        py: Math.max(25, Math.min(405, 25 + normY * 380))
+      };
+    }
+
+    function svgToLatLon(px, py) {
+      const normX = Math.max(0, Math.min(1, (px - 35) / 490));
+      const normY = Math.max(0, Math.min(1, (py - 25) / 380));
+      const lon = Number((MAP_BOUNDS.minLon + normX * (MAP_BOUNDS.maxLon - MAP_BOUNDS.minLon)).toFixed(2));
+      const lat = Number((MAP_BOUNDS.maxLat - normY * (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat)).toFixed(2));
+      return { lat, lon };
+    }
+
+    function findNearestCity(lat, lon) {
+      let best = ZONE_PRESETS[0];
+      let bestDist = Infinity;
+      ZONE_PRESETS.forEach(z => {
+        const d = Math.hypot(z.lat - lat, z.lon - lon);
+        if (d < bestDist) {
+          bestDist = d;
+          best = z;
+        }
+      });
+      return best;
+    }
+
+    function handleMapClick(evt) {
+      if (!mapPinTarget) return;
+      const svg = document.getElementById('territorySvg');
+      const rect = svg.getBoundingClientRect();
+      const scaleX = 560 / rect.width;
+      const scaleY = 440 / rect.height;
+      const clickX = (evt.clientX - rect.left) * scaleX;
+      const clickY = (evt.clientY - rect.top) * scaleY;
+
+      const { lat, lon } = svgToLatLon(clickX, clickY);
+      const nearest = findNearestCity(lat, lon);
+
+      document.getElementById('jobLocLabel').value = nearest.label;
+      showToast(`Job City set to ${nearest.label}.`);
+
+      cancelMapPinMode();
+    }
+
+    /* --------------------------------------------------------------------------
+       FIXED TEAM SHIFT TOGGLES & ADD/REMOVE JOBS
+       -------------------------------------------------------------------------- */
+    function toggleTechShiftDay(techId, dayIndex) {
+      const tech = appState.technicians.find(t => t.id === techId);
+      if (!tech) return;
+
+      if (tech.availableDays.includes(dayIndex)) {
+        tech.availableDays = tech.availableDays.filter(d => d !== dayIndex);
+      } else {
+        tech.availableDays = [...tech.availableDays, dayIndex].sort((a, b) => a - b);
+      }
+
+      runAutoSchedule(false);
+      showToast(`Updated ${tech.name}'s shift availability.`);
+    }
+
+    function handleAddJob(e) {
+      e.preventDefault();
+      const requestNumber = document.getElementById('jobRequestNum').value.trim();
+      const title = document.getElementById('jobTitle').value.trim();
+      const workDays = Number(document.getElementById('jobWorkDays').value) || 1;
+      const travelOutDays = Number(document.getElementById('jobTravelOutDays').value) || 0;
+      const returnTravelDays = Number(document.getElementById('jobReturnDays').value) || 0;
+      const totalDays = workDays + travelOutDays + returnTravelDays;
+      const techsNeeded = Number(document.getElementById('jobTechsNeeded').value) || 1;
+      const billingType = document.getElementById('jobBillingType').value || 'Customer Pay';
+      const priority = document.getElementById('jobPriority').value || '3';
+      const rawStartDay = document.getElementById('jobStartDay').value;
+      const preferredStartDay = rawStartDay === 'auto' ? null : Number(rawStartDay);
+      const rawAddress = document.getElementById('jobLocLabel').value.trim();
+
+      if (!title || !rawAddress) return;
+
+      const resolved = resolveAddressCoordinates(rawAddress);
+
+      appState.jobs.push({
+        id: 'job_' + Date.now(),
+        requestNumber,
+        title,
+        locationLabel: resolved.fullLabel,
+        shortLocation: resolved.shortLabel,
+        x: resolved.lat,
+        y: resolved.lon,
+        workDays,
+        travelOutDays,
+        returnTravelDays,
+        days: totalDays,
+        techsNeeded,
+        billingType,
+        priority,
+        preferredStartDay,
+        skill: 'Any'
+      });
+
+      document.getElementById('jobRequestNum').value = '';
+      document.getElementById('jobTitle').value = '';
+      document.getElementById('jobLocLabel').value = '';
+      document.getElementById('jobStartDay').value = 'auto';
+
+      runAutoSchedule(false);
+      const reqLabel = requestNumber ? `[${requestNumber}] ` : '';
+      const startLabel = preferredStartDay !== null ? ` • Starts ${getFormattedWeekDates()[preferredStartDay]}` : '';
+      showToast(`Added ${reqLabel}"${title}" (${billingType} • ${workDays}d work, ${travelOutDays}d out, ${returnTravelDays}d return${startLabel}).`);
+    }
+
+    function getJobDayBreakdown(job) {
+      const workDays = Number(job.workDays !== undefined ? job.workDays : (job.days || 1));
+      const travelOutDays = Number(job.travelOutDays || 0);
+      const returnTravelDays = Number(job.returnTravelDays || 0);
+      const totalDays = workDays + travelOutDays + returnTravelDays;
+      return { workDays, travelOutDays, returnTravelDays, totalDays };
+    }
+
+    function getPhaseForOffset(job, dayOffset) {
+      const { workDays, travelOutDays, returnTravelDays } = getJobDayBreakdown(job);
+      if (dayOffset < travelOutDays) {
+        return {
+          type: 'travel_out',
+          shortTag: '✈️ Travel Out',
+          badgeText: `Travel Out ${dayOffset + 1}/${travelOutDays}`
+        };
+      }
+      if (dayOffset < travelOutDays + workDays) {
+        const wIdx = dayOffset - travelOutDays + 1;
+        return {
+          type: 'work',
+          shortTag: '🔧 Work',
+          badgeText: `Work ${wIdx}/${workDays}`
+        };
+      }
+      const rIdx = dayOffset - travelOutDays - workDays + 1;
+      return {
+        type: 'return_travel',
+        shortTag: '🏠 Return',
+        badgeText: `Return ${rIdx}/${returnTravelDays}`
+      };
+    }
+
+    function getPriorityMeta(priorityVal) {
+      const p = String(priorityVal || '3');
+      if (p === '1' || p === 'Critical') {
+        return { rank: 1, label: 'P1 Critical', badgeClass: 'badge-red' };
+      }
+      if (p === '2' || p === 'Urgent') {
+        return { rank: 2, label: 'P2 Urgent', badgeClass: 'badge-amber' };
+      }
+      if (p === '4' || p === 'Low') {
+        return { rank: 4, label: 'P4 Low', badgeClass: 'badge-slate' };
+      }
+      return { rank: 3, label: 'P3 Standard', badgeClass: 'badge-blue' };
+    }
+
+    function removeJob(id) {
+      appState.jobs = appState.jobs.filter(j => j.id !== id);
+      runAutoSchedule(false);
+      showToast('Job removed from queue.');
+    }
+
+    function updateJobDayField(id, field, newVal) {
+      const job = appState.jobs.find(j => j.id === id);
+      if (!job) return;
+      const bd = getJobDayBreakdown(job);
+      bd[field] = Math.max(0, Math.min(5, Number(newVal) || 0));
+      if (bd.workDays < 1) bd.workDays = 1;
+      job.workDays = bd.workDays;
+      job.travelOutDays = bd.travelOutDays;
+      job.returnTravelDays = bd.returnTravelDays;
+      job.days = bd.workDays + bd.travelOutDays + bd.returnTravelDays;
+      runAutoSchedule(false);
+      showToast(`Updated "${job.title}": ${job.workDays}d work, ${job.travelOutDays}d out, ${job.returnTravelDays}d return (${job.days}d total).`);
+    }
+
+    function updateJobBillingType(id, newType) {
+      const job = appState.jobs.find(j => j.id === id);
+      if (!job) return;
+      job.billingType = newType === 'Warranty' ? 'Warranty' : 'Customer Pay';
+      saveState();
+      renderAll();
+      showToast(`Updated "${job.title}" to ${job.billingType}.`);
+    }
+
+    function updateJobTechsNeeded(id, newCount) {
+      const job = appState.jobs.find(j => j.id === id);
+      if (!job) return;
+      const count = Math.max(1, Math.min(5, Number(newCount) || 1));
+      job.techsNeeded = count;
+      runAutoSchedule(false);
+      showToast(`Updated "${job.title}" to require ${count} technician${count > 1 ? 's' : ''}.`);
+    }
+
+    function updateJobStartDay(id, val) {
+      const job = appState.jobs.find(j => j.id === id);
+      if (!job) return;
+      job.preferredStartDay = (val === 'auto' || val === '' || val === null) ? null : Number(val);
+      runAutoSchedule(false);
+      const label = job.preferredStartDay !== null ? getFormattedWeekDates()[job.preferredStartDay] : 'Auto (Earliest Fit)';
+      showToast(`Updated "${job.title}" start date to ${label}.`);
+    }
+
+    function refreshStartDayOptions() {
+      const dayHeaders = getFormattedWeekDates();
+      const formSelect = document.getElementById('jobStartDay');
+      if (formSelect) {
+        const currentVal = formSelect.value;
+        formSelect.innerHTML = `
+          <option value="auto">Auto (Earliest Available Fit)</option>
+          ${dayHeaders.map((label, idx) => `<option value="${idx}">${escapeHtml(DAY_NAMES[idx])} (${escapeHtml(label)})</option>`).join('')}
+        `;
+        formSelect.value = currentVal || 'auto';
+      }
+    }
+
+    function updateRoadFactor() {
+      appState.roadFactor = Number(document.getElementById('roadFactorSelect').value) || 1.25;
+      runAutoSchedule(false);
+    }
+
+    /* --------------------------------------------------------------------------
+       DISTANCE & EFFICIENCY SCHEDULING ENGINE (HAVERSINE MILES * ROAD FACTOR)
+       -------------------------------------------------------------------------- */
+    function calcRoadMiles(lat1, lon1, lat2, lon2) {
+      const toRad = deg => (deg * Math.PI) / 180;
+      const R = 3958.8; // Earth radius in miles
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      const greatCircleMiles = R * c;
+      return Math.round(greatCircleMiles * (appState.roadFactor || 1.25));
+    }
+
+    function formatDurationHours(hours) {
+      const totalMins = Math.round(hours * 60);
+      const h = Math.floor(totalMins / 60);
+      const m = totalMins % 60;
+      if (h === 0) return `${m}m`;
+      return m === 0 ? `${h}h` : `${h}h ${m}m`;
+    }
+
+    function evaluateTravelMode(roadMiles) {
+      // Average highway speed ~60 mph + 15 min buffer for fuel/traffic
+      const driveHours = roadMiles / 60 + (roadMiles > 40 ? 0.25 : 0);
+
+      // Door-to-door commercial flight model:
+      // 2.75h fixed overhead (home->airport, parking/TSA/boarding, deplane/rental car/site drive)
+      // + ~450 mph air speed (air miles ≈ roadMiles / roadFactor)
+      // + 0.75h regional connection penalty if > 550 road miles
+      const airMiles = roadMiles / (appState.roadFactor || 1.25);
+      const connectionPenalty = roadMiles > 550 ? 0.75 : 0;
+      const flyHours = 2.75 + (airMiles / 450) + connectionPenalty;
+
+      const recommendFly = roadMiles >= 180 && flyHours < driveHours;
+      const bestHours = recommendFly ? flyHours : driveHours;
+      const savedHours = Math.abs(driveHours - flyHours);
+
+      return {
+        mode: recommendFly ? 'Fly' : 'Drive',
+        icon: recommendFly ? '✈️' : '🚗',
+        driveHours,
+        flyHours,
+        bestHours,
+        driveText: formatDurationHours(driveHours),
+        flyText: formatDurationHours(flyHours),
+        bestText: formatDurationHours(bestHours),
+        savedText: formatDurationHours(savedHours)
+      };
+    }
+
+    function runAutoSchedule(notify = false) {
+      const techs = appState.technicians;
+      const jobs = [...appState.jobs];
+
+      // Normalize total days for each job from workDays + travelOutDays + returnTravelDays
+      // Sort jobs: Fixed start-day jobs first, then Highest Urgency/Priority rank (P1 -> P4), then highest total crew-days
+      jobs.sort((a, b) => {
+        const fixedA = (a.preferredStartDay !== null && a.preferredStartDay !== undefined) ? 0 : 1;
+        const fixedB = (b.preferredStartDay !== null && b.preferredStartDay !== undefined) ? 0 : 1;
+        if (fixedA !== fixedB) return fixedA - fixedB;
+        const prioA = getPriorityMeta(a.priority).rank;
+        const prioB = getPriorityMeta(b.priority).rank;
+        if (prioA !== prioB) return prioA - prioB;
+        const loadA = a.days * (a.techsNeeded || 1);
+        const loadB = b.days * (b.techsNeeded || 1);
+        if (loadB !== loadA) return loadB - loadA;
+        return b.days - a.days;
+      });
+
+      // Track each tech's occupancy per day (0..4) and location on each day
+      const techGrid = {};
+      techs.forEach(t => {
+        techGrid[t.id] = [null, null, null, null, null];
+      });
+
+      const scheduled = [];
+      const unscheduled = [];
+
+      jobs.forEach(job => {
+        const requiredCount = Math.max(1, Math.min(techs.length, job.techsNeeded || 1));
+        const hasFixedStart = job.preferredStartDay !== null && job.preferredStartDay !== undefined && !Number.isNaN(Number(job.preferredStartDay));
+        const fixedStart = hasFixedStart ? Number(job.preferredStartDay) : null;
+        let bestWindow = null;
+
+        // Evaluate candidate start windows (either pinned to preferredStartDay or any [0 .. 5 - job.days])
+        const minStart = hasFixedStart ? fixedStart : 0;
+        const maxStart = hasFixedStart ? fixedStart : (5 - job.days);
+
+        for (let startDay = minStart; startDay <= maxStart; startDay++) {
+          if (startDay < 0 || startDay + job.days > 5) continue;
+          const candidates = [];
+
+          techs.forEach(tech => {
+            let blockAvailable = true;
+            for (let d = startDay; d < startDay + job.days; d++) {
+              if (!tech.availableDays.includes(d) || techGrid[tech.id][d] !== null) {
+                blockAvailable = false;
+                break;
+              }
+            }
+
+            if (blockAvailable) {
+              let originX = tech.x;
+              let originY = tech.y;
+              let originLabel = `Home Base (${tech.locationLabel})`;
+              let isChainedFromPriorJob = false;
+              let priorJobTitle = '';
+              let priorJobHadReturnTravel = false;
+
+              if (startDay > 0 && techGrid[tech.id][startDay - 1] !== null) {
+                const prevAssignment = techGrid[tech.id][startDay - 1];
+                originX = prevAssignment.job.x;
+                originY = prevAssignment.job.y;
+                originLabel = `Prior Job: ${prevAssignment.job.title} (${prevAssignment.job.shortLocation || prevAssignment.job.locationLabel})`;
+                isChainedFromPriorJob = true;
+                priorJobTitle = prevAssignment.job.title;
+                priorJobHadReturnTravel = (prevAssignment.job.returnTravelDays || 0) > 0;
+              }
+
+              const dispatchMiles = calcRoadMiles(originX, originY, job.x, job.y);
+              const homeMiles = calcRoadMiles(tech.x, tech.y, job.x, job.y);
+              const travelEval = evaluateTravelMode(dispatchMiles);
+              const homeTravelEval = evaluateTravelMode(homeMiles);
+
+              candidates.push({
+                tech,
+                startDay,
+                endDay: startDay + job.days - 1,
+                dispatchMiles,
+                homeMiles,
+                travelEval,
+                homeTravelEval,
+                originLabel,
+                originX,
+                originY,
+                isChainedFromPriorJob,
+                priorJobTitle,
+                priorJobHadReturnTravel
+              });
+            }
+          });
+
+          if (candidates.length >= requiredCount) {
+            // Pick the closest `requiredCount` technicians for this window
+            candidates.sort((a, b) => a.travelEval.bestHours - b.travelEval.bestHours);
+            const selectedGroup = candidates.slice(0, requiredCount);
+            const totalHours = selectedGroup.reduce((sum, c) => sum + c.travelEval.bestHours, 0);
+            const windowScore = totalHours + startDay * 0.25 * requiredCount;
+
+            if (!bestWindow || windowScore < bestWindow.windowScore) {
+              bestWindow = {
+                startDay,
+                selectedGroup,
+                windowScore
+              };
+            }
+          }
+        }
+
+        if (bestWindow) {
+          bestWindow.selectedGroup.forEach((opt, idx) => {
+            const assignment = {
+              jobId: job.id,
+              techId: opt.tech.id,
+              crewIndex: idx + 1,
+              crewTotal: requiredCount,
+              startDay: opt.startDay,
+              endDay: opt.endDay,
+              daysCount: job.days,
+              dispatchMiles: opt.dispatchMiles,
+              homeMiles: opt.homeMiles,
+              travelEval: opt.travelEval,
+              homeTravelEval: opt.homeTravelEval,
+              originLabel: opt.originLabel,
+              originX: opt.originX,
+              originY: opt.originY,
+              isChainedFromPriorJob: opt.isChainedFromPriorJob,
+              priorJobTitle: opt.priorJobTitle,
+              priorJobHadReturnTravel: opt.priorJobHadReturnTravel
+            };
+
+            for (let d = opt.startDay; d <= opt.endDay; d++) {
+              techGrid[opt.tech.id][d] = {
+                job,
+                dayIndexInJob: d - opt.startDay + 1,
+                totalJobDays: job.days,
+                dispatchMiles: opt.dispatchMiles,
+                originLabel: opt.originLabel
+              };
+            }
+
+            scheduled.push(assignment);
+          });
+        } else {
+          const bd = getJobDayBreakdown(job);
+          const dayHeaders = getFormattedWeekDates();
+          let reason = '';
+          if (bd.totalDays > 5) {
+            reason = `Total allocated days (${bd.totalDays}d: ${bd.workDays}d work + ${bd.travelOutDays}d out + ${bd.returnTravelDays}d return) exceeds the 5-day Mon–Fri workweek`;
+          } else if (hasFixedStart && fixedStart + bd.totalDays > 5) {
+            reason = `Starting on ${dayHeaders[fixedStart]} with ${bd.totalDays} total day${bd.totalDays > 1 ? 's' : ''} extends past Friday`;
+          } else if (hasFixedStart) {
+            reason = `Fewer than ${requiredCount} technician${requiredCount > 1 ? 's' : ''} available for ${bd.totalDays} day${bd.totalDays > 1 ? 's' : ''} starting ${dayHeaders[fixedStart]}`;
+          } else {
+            reason = `Fewer than ${requiredCount} technician${requiredCount > 1 ? 's' : ''} have ${bd.totalDays} consecutive open day${bd.totalDays > 1 ? 's' : ''}`;
+          }
+          unscheduled.push({ job, reason });
+        }
+      });
+
+      appState.schedule = scheduled;
+      appState.unscheduled = unscheduled;
+
+      saveState();
+      renderAll();
+
+      if (notify) {
+        const scheduledJobIds = new Set(scheduled.map(s => s.jobId));
+        showToast(`Schedule optimized: ${scheduledJobIds.size} of ${jobs.length} jobs assigned.`);
+      }
+    }
+
+    /* --------------------------------------------------------------------------
+       RENDERING FUNCTIONS
+       -------------------------------------------------------------------------- */
+    function renderAll() {
+      refreshStartDayOptions();
+      renderTechList();
+      renderJobList();
+      renderKPIs();
+      renderWeeklyCalendar();
+      renderTerritoryMap();
+      renderDayByDayBreakdown();
+    }
+
+    function renderTechList() {
+      const list = document.getElementById('techList');
+      document.getElementById('techCountBadge').textContent = `${appState.technicians.length} Fixed Techs`;
+
+      list.innerHTML = appState.technicians.map(t => {
+        const dayToggles = DAY_SHORT.map((label, dayIdx) => {
+          const checked = t.availableDays.includes(dayIdx) ? 'checked' : '';
+          return `<label class="day-chip" style="padding:2px 6px; font-size:0.71rem;"><input type="checkbox" ${checked} onchange="toggleTechShiftDay('${t.id}', ${dayIdx})" /> ${label}</label>`;
+        }).join('');
+
+        return `
+          <div class="entity-item" style="flex-direction:column; gap:6px;">
+            <div style="display:flex; gap:9px; align-items:flex-start; width:100%;">
+              <span class="tech-swatch" style="background:${t.color};"></span>
+              <div style="flex:1;">
+                <div style="font-weight:700; font-size:0.86rem; display:flex; justify-content:space-between; align-items:center;">
+                  <span>${escapeHtml(t.name)}</span>
+                  <span style="font-size:0.74rem; color:var(--text-muted); font-weight:600;">📍 ${escapeHtml(t.locationLabel)}</span>
+                </div>
+                <div class="day-checkboxes" style="margin-top:6px;">
+                  ${dayToggles}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderJobList() {
+      const list = document.getElementById('jobList');
+      document.getElementById('jobCountBadge').textContent = `${appState.jobs.length} Job${appState.jobs.length === 1 ? '' : 's'}`;
+
+      if (appState.jobs.length === 0) {
+        list.innerHTML = `<div style="font-size:0.8rem; color:var(--text-light); text-align:center; padding:12px;">No jobs in queue. Add a job above.</div>`;
+        return;
+      }
+
+      list.innerHTML = appState.jobs.map(j => {
+        const jobAssignments = appState.schedule.filter(s => s.jobId === j.id);
+        const needed = j.techsNeeded || 1;
+        const prioMeta = getPriorityMeta(j.priority);
+        const bd = getJobDayBreakdown(j);
+        const billingType = j.billingType === 'Warranty' ? 'Warranty' : 'Customer Pay';
+        const dayHeaders = getFormattedWeekDates();
+        const prefStart = (j.preferredStartDay !== null && j.preferredStartDay !== undefined) ? Number(j.preferredStartDay) : 'auto';
+        const assignedBadges = jobAssignments.map(s => {
+          const t = appState.technicians.find(tech => tech.id === s.techId);
+          const travel = s.travelEval || evaluateTravelMode(s.dispatchMiles);
+          if (!t) return '';
+          return `<span class="badge badge-green">→ ${escapeHtml(t.name)} (${dayHeaders[s.startDay]} • ${s.dispatchMiles} mi • ${travel.icon} ${travel.mode})</span>`;
+        }).join(' ');
+
+        return `
+          <div class="entity-item">
+            <div style="flex:1;">
+              <div style="font-weight:700; font-size:0.85rem; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                ${j.requestNumber ? `<span class="badge badge-slate">#${escapeHtml(j.requestNumber)}</span>` : ''}
+                <span>${escapeHtml(j.title)}</span>
+                <span class="badge ${prioMeta.badgeClass}">${prioMeta.label}</span>
+                <span class="badge badge-blue">Total: ${bd.totalDays}d</span>
+              </div>
+              <div style="font-size:0.75rem; color:var(--text-muted); margin-top:5px; display:flex; flex-wrap:wrap; align-items:center; gap:5px;">
+                <select onchange="updateJobStartDay('${j.id}', this.value)" title="Manual start date / day" style="width:auto; padding:2px 6px; font-size:0.71rem; font-weight:700; border-radius:6px; background:${prefStart !== 'auto' ? '#dbeafe' : '#f1f5f9'}; color:${prefStart !== 'auto' ? '#1e40af' : '#334155'}; border:1px solid ${prefStart !== 'auto' ? '#93c5fd' : '#cbd5e1'}; cursor:pointer;">
+                  <option value="auto" ${prefStart === 'auto' ? 'selected' : ''}>Start: Auto</option>
+                  ${dayHeaders.map((label, idx) => `<option value="${idx}" ${prefStart === idx ? 'selected' : ''}>Start: ${escapeHtml(label)}</option>`).join('')}
+                </select>
+                <select onchange="updateJobDayField('${j.id}', 'workDays', this.value)" title="Work days on site" style="width:auto; padding:2px 6px; font-size:0.71rem; font-weight:700; border-radius:6px; background:var(--success-soft); color:var(--success); border:1px solid #a7f3d0; cursor:pointer;">
+                  ${[1, 2, 3, 4, 5].map(d => `<option value="${d}" ${bd.workDays === d ? 'selected' : ''}>${d}d Work</option>`).join('')}
+                </select>
+                <select onchange="updateJobDayField('${j.id}', 'travelOutDays', this.value)" title="Outbound travel days" style="width:auto; padding:2px 6px; font-size:0.71rem; font-weight:700; border-radius:6px; background:var(--warning-soft); color:var(--warning); border:1px solid #fde68a; cursor:pointer;">
+                  ${[0, 1, 2].map(d => `<option value="${d}" ${bd.travelOutDays === d ? 'selected' : ''}>${d}d Out</option>`).join('')}
+                </select>
+                <select onchange="updateJobDayField('${j.id}', 'returnTravelDays', this.value)" title="Return travel days" style="width:auto; padding:2px 6px; font-size:0.71rem; font-weight:700; border-radius:6px; background:#f3e8ff; color:#7e22ce; border:1px solid #e9d5ff; cursor:pointer;">
+                  ${[0, 1, 2].map(d => `<option value="${d}" ${bd.returnTravelDays === d ? 'selected' : ''}>${d}d Return</option>`).join('')}
+                </select>
+                <select onchange="updateJobBillingType('${j.id}', this.value)" title="Billing / Coverage type" style="width:auto; padding:2px 6px; font-size:0.71rem; font-weight:700; border-radius:6px; background:${billingType === 'Warranty' ? '#fef3c7' : 'var(--primary-soft)'}; color:${billingType === 'Warranty' ? '#92400e' : 'var(--primary)'}; border:1px solid ${billingType === 'Warranty' ? '#fcd34d' : '#bfdbfe'}; cursor:pointer;">
+                  <option value="Customer Pay" ${billingType === 'Customer Pay' ? 'selected' : ''}>Customer Pay</option>
+                  <option value="Warranty" ${billingType === 'Warranty' ? 'selected' : ''}>Warranty</option>
+                </select>
+                <select onchange="updateJobTechsNeeded('${j.id}', this.value)" title="Number of technicians needed" style="width:auto; padding:2px 6px; font-size:0.71rem; font-weight:700; border-radius:6px; background:#e2e8f0; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">
+                  ${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${needed === n ? 'selected' : ''}>${n} Tech${n > 1 ? 's' : ''}</option>`).join('')}
+                </select>
+              </div>
+              <div style="margin-top:5px; display:flex; flex-wrap:wrap; gap:4px;">
+                ${jobAssignments.length > 0
+                  ? assignedBadges
+                  : `<span class="badge badge-amber">Unassigned</span>`
+                }
+              </div>
+              <div style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">
+                📍 <strong>${escapeHtml(j.locationLabel)}</strong>
+              </div>
+            </div>
+            <button class="btn-danger-ghost" onclick="removeJob('${j.id}')" title="Remove job">✕</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderKPIs() {
+      const totalJobs = appState.jobs.length;
+      const scheduledJobIds = new Set(appState.schedule.map(s => s.jobId));
+      const schedCount = scheduledJobIds.size;
+      const bookedJobDays = appState.schedule.reduce((sum, s) => sum + s.daysCount, 0);
+      let bookedWorkDays = 0;
+      let bookedTravelDays = 0;
+      appState.schedule.forEach(s => {
+        const j = appState.jobs.find(item => item.id === s.jobId);
+        if (j) {
+          const bd = getJobDayBreakdown(j);
+          bookedWorkDays += bd.workDays;
+          bookedTravelDays += bd.travelOutDays + bd.returnTravelDays;
+        }
+      });
+      const totalMiles = appState.schedule.reduce((sum, s) => sum + s.dispatchMiles, 0);
+      const avgMiles = appState.schedule.length > 0 ? Math.round(totalMiles / appState.schedule.length) : 0;
+
+      let flyCount = 0;
+      let driveCount = 0;
+      appState.schedule.forEach(s => {
+        const tv = s.travelEval || evaluateTravelMode(s.dispatchMiles);
+        if (tv.mode === 'Fly') flyCount++;
+        else driveCount++;
+      });
+
+      const totalAvailDays = appState.technicians.reduce((sum, t) => sum + t.availableDays.length, 0);
+      const utilPct = totalAvailDays > 0 ? Math.round((bookedJobDays / totalAvailDays) * 100) : 0;
+
+      document.getElementById('kpiScheduledJobs').textContent = `${schedCount} / ${totalJobs}`;
+      document.getElementById('kpiJobDaysSub').textContent = `${bookedWorkDays} work days + ${bookedTravelDays} travel days`;
+      document.getElementById('kpiTotalMiles').textContent = `${totalMiles.toLocaleString()} mi`;
+      document.getElementById('kpiAvgMilesSub').textContent = `Avg ${avgMiles} mi/dispatch • ✈️ ${flyCount} Fly / 🚗 ${driveCount} Drive`;
+      document.getElementById('kpiUtilization').textContent = `${utilPct}%`;
+      document.getElementById('kpiUtilSub').textContent = `${bookedJobDays} of ${totalAvailDays} available tech-days`;
+    }
+
+    function getFormattedWeekDates() {
+      const inputVal = document.getElementById('weekStartInput').value;
+      if (!inputVal) return DAY_NAMES.map(d => d);
+
+      const [y, m, d] = inputVal.split('-').map(Number);
+      const base = new Date(y, m - 1, d);
+      return DAY_SHORT.map((shortName, idx) => {
+        const dt = new Date(base);
+        dt.setDate(base.getDate() + idx);
+        const mo = dt.getMonth() + 1;
+        const da = dt.getDate();
+        return `${shortName} ${mo}/${da}`;
+      });
+    }
+
+    function renderWeeklyCalendar() {
+      const table = document.getElementById('weeklyCalendarTable');
+      const dayHeaders = getFormattedWeekDates();
+
+      let html = `
+        <thead>
+          <tr>
+            <th>Technician</th>
+            ${dayHeaders.map(h => `<th>${escapeHtml(h)}</th>`).join('')}
+          </tr>
+        </thead>
+        <tbody>
+      `;
+
+      if (appState.technicians.length === 0) {
+        html += `<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-light);">Add technicians on the left to generate the weekly calendar.</td></tr></tbody>`;
+        table.innerHTML = html;
+        return;
+      }
+
+      appState.technicians.forEach(tech => {
+        html += `<tr>
+          <td class="tech-col">
+            <div style="display:flex; align-items:center; gap:7px;">
+              <span class="tech-swatch" style="background:${tech.color}; margin-top:0;"></span>
+              <div>
+                <div style="font-size:0.84rem; color:var(--text-main);">${escapeHtml(tech.name)}</div>
+                <div style="font-size:0.71rem; color:var(--text-muted); font-weight:500;">📍 ${escapeHtml(tech.locationLabel)}</div>
+              </div>
+            </div>
+          </td>
+        `;
+
+        for (let day = 0; day < 5; day++) {
+          if (!tech.availableDays.includes(day)) {
+            html += `<td class="day-off">PTO</td>`;
+            continue;
+          }
+
+          // Check if tech has an assignment covering this day
+          const assignment = appState.schedule.find(
+            s => s.techId === tech.id && day >= s.startDay && day <= s.endDay
+          );
+
+          if (!assignment) {
+            html += `<td class="day-open">Open</td>`;
+          } else {
+            const job = appState.jobs.find(j => j.id === assignment.jobId);
+            const dayOffset = day - assignment.startDay;
+            const dayNum = dayOffset + 1;
+            const phase = job ? getPhaseForOffset(job, dayOffset) : { type: 'work', badgeText: `Day ${dayNum}/${assignment.daysCount}` };
+            const travel = assignment.travelEval || evaluateTravelMode(assignment.dispatchMiles);
+            const crewTag = (assignment.crewTotal || 1) > 1 ? ` • Crew ${assignment.crewIndex}/${assignment.crewTotal}` : '';
+            const reqPrefix = job && job.requestNumber ? `[#${escapeHtml(job.requestNumber)}] ` : '';
+            const prioMeta = getPriorityMeta(job ? job.priority : '3');
+            const billingLabel = job && job.billingType === 'Warranty' ? 'Warranty' : 'Cust. Pay';
+            const phasePillBg = phase.type === 'work' ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.38)';
+            const rightStatus = phase.type === 'travel_out'
+              ? `${travel.icon} ${travel.mode} Out (${travel.bestText}${assignment.isChainedFromPriorJob ? ' chained' : ''})`
+              : phase.type === 'return_travel'
+                ? `${travel.icon} Return Home`
+                : (dayNum === 1 ? `${travel.icon} ${travel.mode} (${travel.bestText}${assignment.isChainedFromPriorJob ? ' chained' : ''})` : 'On-site');
+            html += `
+              <td>
+                <div class="job-block" style="background:${tech.color};">
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+                    <span style="font-size:0.66rem; font-weight:800; padding:1px 6px; border-radius:4px; background:${phasePillBg};">${phase.badgeText}</span>
+                    <span style="font-size:0.66rem; opacity:0.9;">${billingLabel}</span>
+                  </div>
+                  <div class="job-block-title">${reqPrefix}${escapeHtml(job ? job.title : 'Job')}</div>
+                  <div class="job-block-meta">
+                    <span>${prioMeta.label}${crewTag}</span>
+                    <span>${rightStatus}</span>
+                  </div>
+                  <div style="font-size:0.67rem; opacity:0.9;">📍 ${escapeHtml(job ? job.locationLabel : '')}</div>
+                </div>
+              </td>
+            `;
+          }
+        }
+
+        html += `</tr>`;
+      });
+
+      html += `</tbody>`;
+      table.innerHTML = html;
+    }
+
+    function renderTerritoryMap() {
+      const svg = document.getElementById('territorySvg');
+      svg.onclick = handleMapClick;
+
+      const elements = [];
+
+      // Stylized Landmass Polygon covering all states East of the Rockies (Front Range to Atlantic/New England)
+      const coastPoints = [
+        [-106.5, 49.0], [-95.0, 49.0], [-89.5, 48.0], [-84.5, 46.5], [-82.5, 43.0],
+        [-79.0, 43.3], [-75.0, 45.0], [-71.0, 45.0], [-67.0, 47.0], [-67.0, 44.8],
+        [-70.2, 43.6], [-70.6, 41.6], [-74.0, 40.6], [-75.5, 38.8], [-76.0, 36.8],
+        [-75.5, 35.3], [-77.9, 34.2], [-79.9, 32.8], [-81.1, 32.0], [-81.6, 30.3],
+        [-80.1, 25.8], [-81.8, 26.2], [-82.6, 27.8], [-84.2, 30.0], [-87.5, 30.3],
+        [-90.0, 29.3], [-93.8, 29.8], [-95.3, 29.2], [-97.2, 26.0], [-99.5, 27.5],
+        [-103.0, 29.0], [-106.5, 31.8]
+      ].map(([lon, lat]) => {
+        const pt = latLonToSvg(lat, lon);
+        return `${pt.px.toFixed(1)},${pt.py.toFixed(1)}`;
+      }).join(' ');
+      elements.push(`<polygon points="${coastPoints}" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>`);
+
+      // Regional Reference Labels across East of the Rockies
+      const regionLabels = [
+        { name: 'PLAINS / FRONT RANGE', lat: 41.5, lon: -101.5 },
+        { name: 'TEXAS', lat: 31.3, lon: -97.5 },
+        { name: 'MIDWEST', lat: 41.8, lon: -90.0 },
+        { name: 'GREAT LAKES', lat: 43.2, lon: -83.5 },
+        { name: 'MID-SOUTH', lat: 35.0, lon: -89.5 },
+        { name: 'SOUTHEAST', lat: 32.8, lon: -82.5 },
+        { name: 'MID-ATLANTIC', lat: 39.8, lon: -77.5 },
+        { name: 'NORTHEAST', lat: 43.2, lon: -72.8 },
+        { name: 'FLORIDA', lat: 28.4, lon: -81.6 }
+      ];
+      regionLabels.forEach(r => {
+        const pt = latLonToSvg(r.lat, r.lon);
+        elements.push(`<text x="${pt.px}" y="${pt.py}" font-size="8.5" fill="#cbd5e1" font-weight="800" text-anchor="middle" letter-spacing="0.06em">${r.name}</text>`);
+      });
+
+      // Latitude / Longitude grid lines
+      for (let lon = -105; lon <= -70; lon += 5) {
+        const pt = latLonToSvg(49.0, lon);
+        elements.push(`<line x1="${pt.px}" y1="25" x2="${pt.px}" y2="405" stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="3 3"/>`);
+        elements.push(`<text x="${pt.px}" y="17" font-size="9.5" fill="#64748b" text-anchor="middle">${Math.abs(lon)}°W</text>`);
+      }
+      for (let lat = 26; lat <= 46; lat += 4) {
+        const pt = latLonToSvg(lat, -106.5);
+        elements.push(`<line x1="35" y1="${pt.py}" x2="525" y2="${pt.py}" stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="3 3"/>`);
+        elements.push(`<text x="18" y="${pt.py + 3}" font-size="9.5" fill="#64748b" text-anchor="middle">${lat}°N</text>`);
+      }
+
+      // Draw dashed assignment route lines
+      const routeSummaryItems = [];
+      appState.schedule.forEach(s => {
+        const tech = appState.technicians.find(t => t.id === s.techId);
+        const job = appState.jobs.find(j => j.id === s.jobId);
+        if (!tech || !job) return;
+
+        const travel = s.travelEval || evaluateTravelMode(s.dispatchMiles);
+        const startLat = s.originX !== undefined ? s.originX : tech.x;
+        const startLon = s.originY !== undefined ? s.originY : tech.y;
+        const tPt = latLonToSvg(startLat, startLon);
+        const jPt = latLonToSvg(job.x, job.y);
+        const midX = (tPt.px + jPt.px) / 2;
+        const midY = (tPt.py + jPt.py) / 2;
+
+        elements.push(`<line x1="${tPt.px}" y1="${tPt.py}" x2="${jPt.px}" y2="${jPt.py}" stroke="${tech.color}" stroke-width="2.2" stroke-dasharray="${travel.mode === 'Fly' ? '3 5' : '7 3'}" opacity="0.85"/>`);
+        elements.push(`<rect x="${midX - 34}" y="${midY - 9}" width="68" height="18" rx="4" fill="#ffffff" stroke="${tech.color}" stroke-width="1"/>`);
+        elements.push(`<text x="${midX}" y="${midY + 4}" font-size="9.5" font-weight="700" fill="${tech.color}" text-anchor="middle">${travel.icon} ${s.dispatchMiles} mi</text>`);
+
+        const originDisplay = s.isChainedFromPriorJob
+          ? `${tech.name} [${s.originLabel}]`
+          : `${tech.name} (${tech.locationLabel})`;
+        const homeComparison = s.isChainedFromPriorJob
+          ? ` • Chained from prior job (vs. ${s.homeMiles} mi from home base)`
+          : '';
+
+        routeSummaryItems.push(`
+          <div style="padding:6px 8px; border:1px solid var(--border); border-radius:6px; background:#fff;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <span style="font-weight:700; color:${tech.color};">${escapeHtml(originDisplay)} → ${escapeHtml(job.locationLabel)}</span>
+              <span class="badge ${travel.mode === 'Fly' ? 'badge-purple' : 'badge-slate'}">${travel.icon} ${travel.mode} (${travel.bestText})</span>
+            </div>
+            <div style="margin-top:2px;">${escapeHtml(job.title)} • <strong>${s.dispatchMiles} mi</strong> (Drive: ${travel.driveText} vs. Fly: ${travel.flyText})${escapeHtml(homeComparison)}</div>
+          </div>
+        `);
+      });
+
+      document.getElementById('routeDistanceSummary').innerHTML = routeSummaryItems.length > 0
+        ? routeSummaryItems.join('')
+        : '<div>No active dispatch routes yet.</div>';
+
+      // Draw Job Site Markers (Squares)
+      appState.jobs.forEach((job, idx) => {
+        const jPt = latLonToSvg(job.x, job.y);
+        const sched = appState.schedule.find(s => s.jobId === job.id);
+        const tech = sched ? appState.technicians.find(t => t.id === sched.techId) : null;
+        const fill = tech ? tech.color : '#0f172a';
+        const mapCity = (job.shortLocation || job.locationLabel).split(',')[0];
+
+        elements.push(`
+          <g>
+            <rect x="${jPt.px - 10}" y="${jPt.py - 10}" width="20" height="20" rx="4" fill="${fill}" stroke="#ffffff" stroke-width="2"/>
+            <text x="${jPt.px}" y="${jPt.py + 3.5}" font-size="9.5" font-weight="800" fill="#ffffff" text-anchor="middle">J${idx + 1}</text>
+            <text x="${jPt.px}" y="${jPt.py + 21}" font-size="9.5" font-weight="700" fill="#0f172a" text-anchor="middle">${escapeHtml(mapCity)} (${job.days}d)</text>
+          </g>
+        `);
+      });
+
+      // Draw Technician Home Base Pins (Circles)
+      appState.technicians.forEach(tech => {
+        const tPt = latLonToSvg(tech.x, tech.y);
+        const initials = tech.name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+        const cityShort = (tech.shortLocation || tech.locationLabel).split(',')[0];
+
+        elements.push(`
+          <g>
+            <circle cx="${tPt.px}" cy="${tPt.py}" r="12" fill="${tech.color}" stroke="#ffffff" stroke-width="2.5"/>
+            <text x="${tPt.px}" y="${tPt.py + 3.5}" font-size="9.5" font-weight="800" fill="#ffffff" text-anchor="middle">${escapeHtml(initials)}</text>
+            <text x="${tPt.px}" y="${tPt.py - 15}" font-size="9.5" font-weight="700" fill="${tech.color}" text-anchor="middle">${escapeHtml(tech.name)} (${escapeHtml(cityShort)})</text>
+          </g>
+        `);
+      });
+
+      svg.innerHTML = elements.join('');
+    }
+
+    function renderDayByDayBreakdown() {
+      const container = document.getElementById('dayByDayContainer');
+      const dayHeaders = getFormattedWeekDates();
+
+      let html = '';
+
+      for (let day = 0; day < 5; day++) {
+        const activeToday = appState.schedule.filter(s => day >= s.startDay && day <= s.endDay);
+
+        html += `
+          <div class="day-group">
+            <div class="day-group-header">
+              <span>${DAY_NAMES[day]} (${escapeHtml(dayHeaders[day])})</span>
+              <span class="badge ${activeToday.length > 0 ? 'badge-blue' : 'badge-slate'}">${activeToday.length} Dispatch${activeToday.length === 1 ? '' : 'es'}</span>
+            </div>
+        `;
+
+        if (activeToday.length === 0) {
+          html += `<div class="dispatch-row" style="color:var(--text-light);">No jobs scheduled for ${DAY_NAMES[day]}.</div>`;
+        } else {
+          activeToday.forEach(s => {
+            const tech = appState.technicians.find(t => t.id === s.techId);
+            const job = appState.jobs.find(j => j.id === s.jobId);
+            if (!tech || !job) return;
+
+            const dayOffset = day - s.startDay;
+            const dayProgress = dayOffset + 1;
+            const isFirstDay = dayProgress === 1;
+            const phase = getPhaseForOffset(job, dayOffset);
+            const bd = getJobDayBreakdown(job);
+            const travel = s.travelEval || evaluateTravelMode(s.dispatchMiles);
+            const crewLabel = (s.crewTotal || 1) > 1 ? ` (Crew ${s.crewIndex} of ${s.crewTotal})` : '';
+            const prioMeta = getPriorityMeta(job.priority);
+            const billingType = job.billingType === 'Warranty' ? 'Warranty' : 'Customer Pay';
+            const reqTag = job.requestNumber ? `<span class="badge badge-slate">#${escapeHtml(job.requestNumber)}</span>` : '';
+            const chainNote = s.isChainedFromPriorJob
+              ? ` <em>(Chained directly from prior job — saves going back to ${escapeHtml(tech.locationLabel)}, which would be ${s.homeMiles} mi)</em>.`
+              : '.';
+            const returnMergeTip = (s.isChainedFromPriorJob && s.priorJobHadReturnTravel && bd.travelOutDays > 0)
+              ? ` <strong>Note:</strong> Adjacent jobs both include travel days—you can combine or trim the prior job's Return Day / this job's Travel Out Day if flying direct between sites.`
+              : '';
+
+            let rationale = '';
+            if (phase.type === 'travel_out') {
+              rationale = `Outbound travel day${crewLabel} (<strong>${phase.badgeText}</strong>): <strong>${escapeHtml(tech.name)}</strong> travels <strong>${s.dispatchMiles} mi</strong> from <em>${escapeHtml(s.originLabel)}</em> to <strong>${escapeHtml(job.locationLabel)}</strong> via <strong>${travel.icon} ${travel.mode} (${travel.bestText})</strong> — Drive est. <strong>${travel.driveText}</strong> vs. Fly est. <strong>${travel.flyText}</strong>${chainNote}${returnMergeTip}`;
+            } else if (phase.type === 'return_travel') {
+              rationale = `Return travel day${crewLabel} (<strong>${phase.badgeText}</strong>): <strong>${escapeHtml(tech.name)}</strong> returns from <strong>${escapeHtml(job.locationLabel)}</strong> back to <em>${escapeHtml(tech.locationLabel)}</em> via <strong>${travel.icon} ${travel.mode} (${travel.bestText})</strong>.`;
+            } else if (isFirstDay) {
+              rationale = `Same-day dispatch &amp; work${crewLabel} (<strong>${phase.badgeText}</strong>): <strong>${escapeHtml(tech.name)}</strong> travels <strong>${s.dispatchMiles} mi</strong> from <em>${escapeHtml(s.originLabel)}</em>. <strong>${travel.icon} ${travel.mode} is faster (${travel.bestText})</strong> — Drive est. <strong>${travel.driveText}</strong> vs. Fly est. <strong>${travel.flyText}</strong>${chainNote}`;
+            } else {
+              rationale = `On-site work day${crewLabel} (<strong>${phase.badgeText}</strong>): <strong>${escapeHtml(tech.name)}</strong> working on-site at <strong>${escapeHtml(job.locationLabel)}</strong>.`;
+            }
+
+            const phaseBadgeClass = phase.type === 'work'
+              ? 'badge-green'
+              : (phase.type === 'travel_out' ? 'badge-amber' : 'badge-purple');
+
+            html += `
+              <div class="dispatch-row">
+                <div class="dispatch-row-top">
+                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    <span class="tech-swatch" style="background:${tech.color}; margin-top:0;"></span>
+                    <strong>${escapeHtml(tech.name)}</strong>
+                    <span style="color:var(--text-muted);">→</span>
+                    ${reqTag}
+                    <strong>${escapeHtml(job.title)}</strong>
+                    <span class="badge ${prioMeta.badgeClass}">${prioMeta.label}</span>
+                    <span class="badge ${billingType === 'Warranty' ? 'badge-amber' : 'badge-blue'}">${billingType}</span>
+                  </div>
+                  <div style="display:flex; gap:4px; align-items:center;">
+                    ${(isFirstDay || phase.type !== 'work') ? `<span class="badge ${travel.mode === 'Fly' ? 'badge-purple' : 'badge-slate'}">${travel.icon} ${travel.mode} (${travel.bestText})</span>` : ''}
+                    <span class="badge ${phaseBadgeClass}">${phase.badgeText} • Day ${dayProgress}/${s.daysCount}</span>
+                  </div>
+                </div>
+                <div class="rationale-note">${rationale}</div>
+              </div>
+            `;
+          });
+        }
+
+        html += `</div>`;
+      }
+
+      container.innerHTML = html;
+
+      // Unscheduled warnings
+      const unschedBox = document.getElementById('unscheduledBox');
+      if (appState.unscheduled.length > 0) {
+        unschedBox.style.display = 'block';
+        unschedBox.innerHTML = `
+          <strong>⚠ Unscheduled Jobs (${appState.unscheduled.length}):</strong>
+          <ul style="margin:6px 0 0; padding-left:18px;">
+            ${appState.unscheduled.map(u => `<li><strong>${escapeHtml(u.job.title)}</strong> (${u.job.days}d) — ${escapeHtml(u.reason)}</li>`).join('')}
+          </ul>
+        `;
+      } else {
+        unschedBox.style.display = 'none';
+      }
+    }
+
+    /* --------------------------------------------------------------------------
+       EXPORT, IMPORT, CLIPBOARD & STORAGE
+       -------------------------------------------------------------------------- */
+    function copyDispatchSummary() {
+      const dayHeaders = getFormattedWeekDates();
+      const scheduledJobIds = new Set(appState.schedule.map(s => s.jobId));
+      let lines = [
+        'WEEKLY FIELD DISPATCH & ROUTE PLAN',
+        `Scheduled: ${scheduledJobIds.size}/${appState.jobs.length} jobs (${appState.schedule.length} tech dispatches) | Total Travel: ${appState.schedule.reduce((s, x) => s + x.dispatchMiles, 0)} mi`,
+        '--------------------------------------------------'
+      ];
+
+      for (let day = 0; day < 5; day++) {
+        lines.push(`\n${DAY_NAMES[day].toUpperCase()} (${dayHeaders[day]}):`);
+        const activeToday = appState.schedule.filter(s => day >= s.startDay && day <= s.endDay);
+        if (activeToday.length === 0) {
+          lines.push('  - No dispatches scheduled');
+        } else {
+          activeToday.forEach(s => {
+            const tech = appState.technicians.find(t => t.id === s.techId);
+            const job = appState.jobs.find(j => j.id === s.jobId);
+            const dayOffset = day - s.startDay;
+            const dayProg = dayOffset + 1;
+            const phase = getPhaseForOffset(job, dayOffset);
+            const travel = s.travelEval || evaluateTravelMode(s.dispatchMiles);
+            const prioMeta = getPriorityMeta(job.priority);
+            const billingType = job.billingType === 'Warranty' ? 'Warranty' : 'Customer Pay';
+            const reqPrefix = job.requestNumber ? `[#${job.requestNumber}] ` : '';
+            const travelNote = phase.type === 'travel_out'
+              ? `${phase.badgeText} — ${travel.icon} ${travel.mode} (${travel.bestText}), ${s.dispatchMiles} mi from ${s.originLabel}`
+              : phase.type === 'return_travel'
+                ? `${phase.badgeText} — ${travel.icon} ${travel.mode} (${travel.bestText}) back to ${tech.locationLabel}`
+                : (dayProg === 1
+                  ? `${phase.badgeText} — ${travel.icon} ${travel.mode} (${travel.bestText}), ${s.dispatchMiles} mi from ${s.originLabel}`
+                  : `${phase.badgeText} — Continuing on-site`);
+            lines.push(`  • ${tech.name} → ${reqPrefix}${job.title} [${billingType} | ${prioMeta.label}] @ ${job.locationLabel} [Day ${dayProg}/${s.daysCount}] (${travelNote})`);
+          });
+        }
+      }
+
+      if (appState.unscheduled.length > 0) {
+        lines.push('\nUNSCHEDULED / NEEDS CAPACITY:');
+        appState.unscheduled.forEach(u => {
+          lines.push(`  ! ${u.job.title} (${u.job.days}d): ${u.reason}`);
+        });
+      }
+
+      const text = lines.join('\n');
+      const tempArea = document.createElement('textarea');
+      tempArea.value = text;
+      document.body.appendChild(tempArea);
+      tempArea.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempArea);
+
+      showToast('Weekly dispatch summary copied to clipboard!');
+    }
+
+    function exportBackupJSON() {
+      const dataStr = JSON.stringify(appState, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `field-dispatch-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported offline JSON backup file.');
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (Array.isArray(parsed.technicians) && Array.isArray(parsed.jobs)) {
+            appState = parsed;
+            document.getElementById('roadFactorSelect').value = String(appState.roadFactor || 1.25);
+            runAutoSchedule(false);
+            showToast('Imported dispatch roster & jobs successfully!');
+          } else {
+            showToast('Invalid dispatch JSON file.');
+          }
+        } catch (err) {
+          showToast('Could not parse JSON file.');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function saveState() {
+      try {
+        if (appState.currentWeekKey) {
+          appState.weeks[appState.currentWeekKey] = {
+            technicians: JSON.parse(JSON.stringify(appState.technicians)),
+            jobs: JSON.parse(JSON.stringify(appState.jobs)),
+            schedule: JSON.parse(JSON.stringify(appState.schedule)),
+            unscheduled: JSON.parse(JSON.stringify(appState.unscheduled))
+          };
+        }
+        const payload = {
+          roadFactor: appState.roadFactor,
+          currentWeekKey: appState.currentWeekKey,
+          weeks: appState.weeks
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        renderSavedWeeksDropdown();
+      } catch (e) {
+        // Ignore storage quota errors in restricted modes
+      }
+    }
+
+    function normalizeMondayIso(dateStr) {
+      if (!dateStr) return getCurrentMondayIso();
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const day = dt.getDay();
+      const diff = dt.getDate() - day + (day === 0 ? -6 : 1);
+      dt.setDate(diff);
+      const yyyy = dt.getFullYear();
+      const mm = String(dt.getMonth() + 1).padStart(2, '0');
+      const dd = String(dt.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function getCurrentMondayIso() {
+      const today = new Date();
+      const day = today.getDay();
+      const diff = today.getDate() - day + (day === 0 ? -6 : 1);
+      const monday = new Date(today.getFullYear(), today.getMonth(), diff);
+      const yyyy = monday.getFullYear();
+      const mm = String(monday.getMonth() + 1).padStart(2, '0');
+      const dd = String(monday.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function activateWeek(weekIso, notify = false) {
+      const mondayIso = normalizeMondayIso(weekIso);
+      appState.currentWeekKey = mondayIso;
+      const inputEl = document.getElementById('weekStartInput');
+      if (inputEl) inputEl.value = mondayIso;
+
+      if (appState.weeks[mondayIso]) {
+        const w = appState.weeks[mondayIso];
+        appState.technicians = Array.isArray(w.technicians) && w.technicians.length === 5
+          ? JSON.parse(JSON.stringify(w.technicians))
+          : getDefaultTechnicians();
+        appState.jobs = Array.isArray(w.jobs) ? JSON.parse(JSON.stringify(w.jobs)) : [];
+      } else {
+        // Carry over fixed technician roster (resetting to default Mon-Fri shifts for new week) with an empty job queue
+        appState.technicians = getDefaultTechnicians();
+        appState.jobs = [];
+      }
+
+      runAutoSchedule(false);
+      if (notify) {
+        showToast(`Viewing week of ${mondayIso}.`);
+      }
+    }
+
+    function handleWeekChange(rawDate) {
+      if (!rawDate) return;
+      saveState();
+      activateWeek(rawDate, true);
+    }
+
+    function shiftWeek(dayDelta) {
+      const current = appState.currentWeekKey || getCurrentMondayIso();
+      const [y, m, d] = current.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + dayDelta);
+      const yyyy = dt.getFullYear();
+      const mm = String(dt.getMonth() + 1).padStart(2, '0');
+      const dd = String(dt.getDate()).padStart(2, '0');
+      handleWeekChange(`${yyyy}-${mm}-${dd}`);
+    }
+
+    function copyJobsFromPreviousWeek() {
+      const current = appState.currentWeekKey || getCurrentMondayIso();
+      const [y, m, d] = current.split('-').map(Number);
+      const prevDt = new Date(y, m - 1, d - 7);
+      const prevIso = `${prevDt.getFullYear()}-${String(prevDt.getMonth() + 1).padStart(2, '0')}-${String(prevDt.getDate()).padStart(2, '0')}`;
+      const prevWeek = appState.weeks[prevIso];
+
+      if (!prevWeek || !Array.isArray(prevWeek.jobs) || prevWeek.jobs.length === 0) {
+        showToast(`No saved jobs found in previous week (${prevIso}).`);
+        return;
+      }
+
+      const cloned = prevWeek.jobs.map((j, idx) => ({
+        ...JSON.parse(JSON.stringify(j)),
+        id: `job_${Date.now()}_${idx}`
+      }));
+      appState.jobs.push(...cloned);
+      runAutoSchedule(false);
+      showToast(`Copied ${cloned.length} job${cloned.length === 1 ? '' : 's'} from week of ${prevIso}.`);
+    }
+
+    function renderSavedWeeksDropdown() {
+      const select = document.getElementById('savedWeeksSelect');
+      if (!select) return;
+
+      const keys = Object.keys(appState.weeks).sort((a, b) => b.localeCompare(a));
+      if (!keys.includes(appState.currentWeekKey) && appState.currentWeekKey) {
+        keys.unshift(appState.currentWeekKey);
+      }
+
+      select.innerHTML = keys.map(k => {
+        const w = appState.weeks[k];
+        const jobCnt = w && Array.isArray(w.jobs) ? w.jobs.length : 0;
+        const selected = k === appState.currentWeekKey ? 'selected' : '';
+        return `<option value="${escapeHtml(k)}" ${selected}>Saved: ${escapeHtml(k)} (${jobCnt} job${jobCnt === 1 ? '' : 's'})</option>`;
+      }).join('');
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          appState.roadFactor = parsed.roadFactor || 1.25;
+          document.getElementById('roadFactorSelect').value = String(appState.roadFactor);
+
+          if (parsed.weeks && typeof parsed.weeks === 'object') {
+            appState.weeks = parsed.weeks;
+            const startKey = parsed.currentWeekKey || getCurrentMondayIso();
+            activateWeek(startKey, false);
+            return true;
+          }
+
+          // Migrate legacy single-week storage into the current week's history bucket
+          if (Array.isArray(parsed.jobs)) {
+            const mondayIso = getCurrentMondayIso();
+            appState.weeks[mondayIso] = {
+              technicians: Array.isArray(parsed.technicians) && parsed.technicians.length === 5
+                ? parsed.technicians
+                : getDefaultTechnicians(),
+              jobs: parsed.jobs,
+              schedule: parsed.schedule || [],
+              unscheduled: parsed.unscheduled || []
+            };
+            activateWeek(mondayIso, false);
+            return true;
+          }
+        }
+      } catch (e) {
+        // Fallback to fresh current week
+      }
+      return false;
+    }
+
+    function setDefaultMondayDate() {
+      const iso = getCurrentMondayIso();
+      appState.currentWeekKey = iso;
+      document.getElementById('weekStartInput').value = iso;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toastBox');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+    }
+
+    /* --------------------------------------------------------------------------
+       INITIALIZATION
+       -------------------------------------------------------------------------- */
+    window.addEventListener('DOMContentLoaded', () => {
+      populateZoneDropdowns();
+      setDefaultMondayDate();
+      const restored = loadState();
+      if (!restored) {
+        activateWeek(getCurrentMondayIso(), false);
+      }
+    });
+  </script>
+</body>
+</html>
