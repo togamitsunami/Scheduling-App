@@ -661,7 +661,7 @@
       <div>
         <h1>
           FieldDispatch Offline
-          <span class="offline-pill">100% Browser Offline</span>
+          <span class="offline-pill" id="syncStatusPill">Connecting Sync...</span>
         </h1>
         <p>Proximity-based technician dispatch, multi-day job allocation &amp; weekly crew calendar</p>
       </div>
@@ -671,6 +671,13 @@
       <button class="btn-success" onclick="runAutoSchedule(true)">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
         Optimize Schedule
+      </button>
+      <button class="btn-primary" onclick="syncProgressNow(true)" title="Sync your current week and history to the cloud for access on any device">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg>
+        Sync Progress
+      </button>
+      <button class="btn-ghost-dark" onclick="openTeamSyncModal()" title="View or enter your Team Sync Code to connect multiple devices">
+        Device Sync ID
       </button>
       <button class="btn-ghost-dark" onclick="copyDispatchSummary()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
@@ -931,11 +938,179 @@
 
   <div class="toast" id="toastBox"></div>
 
+  <!-- CROSS-DEVICE SYNC MODAL -->
+  <div id="syncModalBackdrop" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:110; align-items:center; justify-content:center; padding:16px;">
+    <div class="card" style="max-width:460px; width:100%; box-shadow:0 20px 40px rgba(0,0,0,0.28);">
+      <div class="card-header">
+        <div class="card-title">Cross-Device Cloud Sync</div>
+        <button type="button" class="btn-outline" style="padding:3px 8px; font-size:0.75rem;" onclick="closeTeamSyncModal()">✕</button>
+      </div>
+      <div class="card-body" style="display:flex; flex-direction:column; gap:12px;">
+        <div style="font-size:0.8rem; color:var(--text-muted);">
+          Your schedules automatically sync in real time across devices sharing the same <strong>Team Sync Code</strong> (or signed-in account).
+        </div>
+        <div>
+          <label class="field-label" for="syncRoomInput">Team Sync Code (Use the same code on all devices)</label>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="syncRoomInput" placeholder="e.g., dispatch-team-1" />
+            <button type="button" class="btn-primary" onclick="applySyncRoomCode()">Connect</button>
+          </div>
+        </div>
+        <div style="background:var(--bg-subtle); border:1px solid var(--border); border-radius:8px; padding:10px; font-size:0.75rem; color:var(--text-muted); word-break:break-all;">
+          <div><strong>Active Sync Code:</strong> <span id="activeSyncRoomLabel">default-dispatch-team</span></div>
+          <div style="margin-top:4px;"><strong>Device Session ID:</strong> <span id="activeUserIdLabel">Signing in...</span></div>
+          <div style="margin-top:4px;"><strong>Last Synced:</strong> <span id="lastSyncTimeLabel">Not synced yet</span></div>
+        </div>
+        <div style="display:flex; justify-content:space-between; gap:8px;">
+          <button type="button" class="btn-outline" onclick="copySyncCode()">Copy Sync Code</button>
+          <button type="button" class="btn-success" onclick="syncProgressNow(true); closeTeamSyncModal();">Save &amp; Sync Now</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    window.__cloudSync = {
+      ready: false,
+      user: null,
+      db: null,
+      appId: typeof __app_id !== 'undefined' ? __app_id : 'field-dispatch-app',
+      roomCode: 'default-dispatch-team',
+      unsubscribe: null,
+      isApplyingRemote: false
+    };
+
+    function updateSyncPill(text, isOnline) {
+      const pill = document.getElementById('syncStatusPill');
+      if (!pill) return;
+      pill.textContent = text;
+      if (isOnline) {
+        pill.style.background = 'rgba(16, 185, 129, 0.18)';
+        pill.style.color = '#6ee7b7';
+        pill.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+      } else {
+        pill.style.background = 'rgba(245, 158, 11, 0.18)';
+        pill.style.color = '#fcd34d';
+        pill.style.borderColor = 'rgba(245, 158, 11, 0.4)';
+      }
+    }
+
+    window.subscribeToSyncRoom = function(roomCode) {
+      const cs = window.__cloudSync;
+      if (!cs.db || !cs.user) return;
+      const cleanRoom = (roomCode || 'default-dispatch-team').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '-') || 'default-dispatch-team';
+      cs.roomCode = cleanRoom;
+
+      const roomLabel = document.getElementById('activeSyncRoomLabel');
+      const roomInput = document.getElementById('syncRoomInput');
+      if (roomLabel) roomLabel.textContent = cleanRoom;
+      if (roomInput) roomInput.value = cleanRoom;
+
+      if (cs.unsubscribe) {
+        cs.unsubscribe();
+        cs.unsubscribe = null;
+      }
+
+      const docRef = doc(cs.db, 'artifacts', cs.appId, 'public', 'data', 'dispatch_sync_boards', cleanRoom);
+      cs.unsubscribe = onSnapshot(
+        docRef,
+        (snap) => {
+          if (snap.exists()) {
+            const data = snap.data();
+            if (data && data.weeksJson && typeof window.applyCloudPayload === 'function') {
+              cs.isApplyingRemote = true;
+              try {
+                window.applyCloudPayload(data);
+              } finally {
+                cs.isApplyingRemote = false;
+              }
+            }
+            const lastEl = document.getElementById('lastSyncTimeLabel');
+            if (lastEl && data.updatedAt) {
+              lastEl.textContent = new Date(data.updatedAt).toLocaleTimeString();
+            }
+          }
+          updateSyncPill(`Cloud Synced (${cleanRoom})`, true);
+        },
+        (err) => {
+          updateSyncPill('Sync Offline (Retrying)', false);
+        }
+      );
+    };
+
+    window.pushCloudPayload = async function(payload, notify = false) {
+      const cs = window.__cloudSync;
+      if (!cs.db || !cs.user || cs.isApplyingRemote) {
+        if (notify) window.showToast('Sync initializing — please try again in a moment.');
+        return;
+      }
+      try {
+        updateSyncPill('Syncing...', true);
+        const docRef = doc(cs.db, 'artifacts', cs.appId, 'public', 'data', 'dispatch_sync_boards', cs.roomCode);
+        const nowIso = new Date().toISOString();
+        await setDoc(docRef, {
+          roadFactor: payload.roadFactor || 1.25,
+          currentWeekKey: payload.currentWeekKey || '',
+          weeksJson: JSON.stringify(payload.weeks || {}),
+          updatedAt: nowIso,
+          updatedBy: cs.user.uid
+        });
+        const lastEl = document.getElementById('lastSyncTimeLabel');
+        if (lastEl) lastEl.textContent = new Date(nowIso).toLocaleTimeString();
+        updateSyncPill(`Cloud Synced (${cs.roomCode})`, true);
+        if (notify) window.showToast(`All weeks synced to cloud (${cs.roomCode})!`);
+      } catch (err) {
+        updateSyncPill('Sync Error', false);
+        if (notify) window.showToast('Could not reach cloud sync right now.');
+      }
+    };
+
+    async function initCloudSync() {
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          updateSyncPill('Local Mode', false);
+          return;
+        }
+        const firebaseConfig = typeof __firebase_config === 'string'
+          ? JSON.parse(__firebase_config)
+          : __firebase_config;
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        window.__cloudSync.db = db;
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        onAuthStateChanged(auth, (user) => {
+          window.__cloudSync.user = user;
+          window.__cloudSync.ready = Boolean(user);
+          const uidLabel = document.getElementById('activeUserIdLabel');
+          if (uidLabel) uidLabel.textContent = user ? user.uid : 'Not signed in';
+          if (user) {
+            const urlRoom = new URLSearchParams(window.location.search).get('sync');
+            window.subscribeToSyncRoom(urlRoom || window.__cloudSync.roomCode);
+          }
+        });
+      } catch (e) {
+        updateSyncPill('Local Mode', false);
+      }
+    }
+
+    initCloudSync();
+  </script>
+
   <script>
     /* --------------------------------------------------------------------------
        STATE & CONSTANTS
        -------------------------------------------------------------------------- */
-    const STORAGE_KEY = 'field_dispatch_offline_v3';
     const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
     const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 
@@ -2655,11 +2830,82 @@
           currentWeekKey: appState.currentWeekKey,
           weeks: appState.weeks
         };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
         renderSavedWeeksDropdown();
+        if (typeof window.pushCloudPayload === 'function') {
+          window.pushCloudPayload(payload, false);
+        }
       } catch (e) {
-        // Ignore storage quota errors in restricted modes
+        // Ignore serialization errors
       }
+    }
+
+    function syncProgressNow(notify = true) {
+      if (appState.currentWeekKey) {
+        appState.weeks[appState.currentWeekKey] = {
+          technicians: JSON.parse(JSON.stringify(appState.technicians)),
+          jobs: JSON.parse(JSON.stringify(appState.jobs)),
+          schedule: JSON.parse(JSON.stringify(appState.schedule)),
+          unscheduled: JSON.parse(JSON.stringify(appState.unscheduled))
+        };
+      }
+      const payload = {
+        roadFactor: appState.roadFactor,
+        currentWeekKey: appState.currentWeekKey,
+        weeks: appState.weeks
+      };
+      if (typeof window.pushCloudPayload === 'function') {
+        window.pushCloudPayload(payload, notify);
+      }
+    }
+
+    window.applyCloudPayload = function(data) {
+      try {
+        const parsedWeeks = typeof data.weeksJson === 'string' ? JSON.parse(data.weeksJson) : {};
+        appState.roadFactor = data.roadFactor || appState.roadFactor || 1.25;
+        const rfSelect = document.getElementById('roadFactorSelect');
+        if (rfSelect) rfSelect.value = String(appState.roadFactor);
+
+        appState.weeks = parsedWeeks && typeof parsedWeeks === 'object' ? parsedWeeks : {};
+        const targetWeek = appState.currentWeekKey || data.currentWeekKey || getCurrentMondayIso();
+        activateWeek(targetWeek, false);
+      } catch (e) {
+        // Ignore malformed remote snapshot
+      }
+    };
+
+    function openTeamSyncModal() {
+      const modal = document.getElementById('syncModalBackdrop');
+      if (modal) modal.style.display = 'flex';
+    }
+
+    function closeTeamSyncModal() {
+      const modal = document.getElementById('syncModalBackdrop');
+      if (modal) modal.style.display = 'none';
+    }
+
+    function applySyncRoomCode() {
+      const input = document.getElementById('syncRoomInput');
+      if (!input) return;
+      const code = input.value.trim();
+      if (!code) {
+        showToast('Enter a Team Sync Code first.');
+        return;
+      }
+      if (typeof window.subscribeToSyncRoom === 'function') {
+        window.subscribeToSyncRoom(code);
+        showToast(`Connected to Team Sync Code: ${code}`);
+      }
+    }
+
+    function copySyncCode() {
+      const code = (window.__cloudSync && window.__cloudSync.roomCode) || 'default-dispatch-team';
+      const tempArea = document.createElement('textarea');
+      tempArea.value = code;
+      document.body.appendChild(tempArea);
+      tempArea.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempArea);
+      showToast(`Copied Sync Code "${code}" — enter this on your other device!`);
     }
 
     function normalizeMondayIso(dateStr) {
@@ -2765,38 +3011,6 @@
     }
 
     function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          appState.roadFactor = parsed.roadFactor || 1.25;
-          document.getElementById('roadFactorSelect').value = String(appState.roadFactor);
-
-          if (parsed.weeks && typeof parsed.weeks === 'object') {
-            appState.weeks = parsed.weeks;
-            const startKey = parsed.currentWeekKey || getCurrentMondayIso();
-            activateWeek(startKey, false);
-            return true;
-          }
-
-          // Migrate legacy single-week storage into the current week's history bucket
-          if (Array.isArray(parsed.jobs)) {
-            const mondayIso = getCurrentMondayIso();
-            appState.weeks[mondayIso] = {
-              technicians: Array.isArray(parsed.technicians) && parsed.technicians.length === 5
-                ? parsed.technicians
-                : getDefaultTechnicians(),
-              jobs: parsed.jobs,
-              schedule: parsed.schedule || [],
-              unscheduled: parsed.unscheduled || []
-            };
-            activateWeek(mondayIso, false);
-            return true;
-          }
-        }
-      } catch (e) {
-        // Fallback to fresh current week
-      }
       return false;
     }
 
