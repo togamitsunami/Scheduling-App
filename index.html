@@ -676,11 +676,15 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
         Copy Weekly Plan
       </button>
-      <button class="btn-ghost-dark" onclick="exportBackupJSON()" title="Save schedule file to transfer between Mac and PC">
-        Export JSON
+      <button class="btn-ghost-dark" onclick="pullLatestVersion()" title="Check and pull the latest deployed version of this app (your saved schedules stay intact)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+        Pull Latest Version
       </button>
-      <button class="btn-ghost-dark" onclick="document.getElementById('importFileInput').click()" title="Load a saved JSON schedule file">
-        Import JSON
+      <button class="btn-ghost-dark" onclick="exportBackupJSON()" title="Download/upload schedule JSON backup file to transfer or archive">
+        Save JSON
+      </button>
+      <button class="btn-ghost-dark" onclick="document.getElementById('importFileInput').click()" title="Upload a saved JSON schedule file into the app">
+        Upload JSON
       </button>
       <input type="file" id="importFileInput" accept=".json" style="display:none" onchange="importBackupJSON(event)" />
       <button class="btn-ghost-dark" onclick="clearAllJobs(true)">
@@ -2574,6 +2578,31 @@
       document.body.removeChild(tempArea);
 
       showToast('Weekly dispatch summary copied to clipboard!');
+    }
+
+    async function pullLatestVersion() {
+      // Save current state before checking/reloading so zero schedule data is lost
+      saveState();
+
+      if (window.location.protocol === 'file:') {
+        showToast('Running from local file — replace index.html with your latest download and refresh.');
+        return;
+      }
+
+      showToast('Checking for latest version...');
+      try {
+        const baseUrl = window.location.href.split('?')[0].split('#')[0];
+        const freshUrl = `${baseUrl}?v=${Date.now()}`;
+        const response = await fetch(freshUrl, { cache: 'no-store' });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        // Navigate with cache-busting query param so GitHub Pages / browser serves the newest HTML
+        window.location.replace(freshUrl);
+      } catch (err) {
+        // Fallback hard reload if offline or fetch blocked
+        window.location.reload();
+      }
     }
 
     function exportBackupJSON() {
