@@ -690,16 +690,6 @@
       <button class="btn-ghost-dark" onclick="document.getElementById('importFileInput').click()" title="Restore a saved JSON backup file into the app">
         Restore Backup
       </button>
-      <button class="btn-ghost-dark" onclick="pullLatestVersion()" title="Check and pull the latest deployed version of this app (your saved schedules stay intact)">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
-        Pull Latest Version
-      </button>
-      <button class="btn-ghost-dark" onclick="exportBackupJSON()" title="Download schedule JSON backup file to transfer between devices or archive">
-        Save JSON
-      </button>
-      <button class="btn-ghost-dark" onclick="document.getElementById('importFileInput').click()" title="Upload a saved JSON schedule file into the app">
-        Upload JSON
-      </button>
       <input type="file" id="importFileInput" accept=".json" style="display:none" onchange="importBackupJSON(event)" />
       <button class="btn-ghost-dark" onclick="clearAllJobs(true)">
         Clear Jobs
@@ -2595,14 +2585,12 @@
     }
 
     async function pullLatestVersion() {
-      // Save current state & create a recovery snapshot in localStorage before reloading
+      // Save current state & create a recovery snapshot before reloading
       saveState(true);
-      try {
-        localStorage.setItem(`${STORAGE_KEY}_pre_update_backup`, localStorage.getItem(STORAGE_KEY) || '');
-      } catch (e) {}
+      writeSafeStorage(`${STORAGE_KEY}_pre_update_backup`, readSafeStorage(STORAGE_KEY) || '');
 
       if (window.location.protocol === 'file:') {
-        showToast('Work saved! Because you are opening a local file (file://), download/replace index.html and use Export/Restore Backup if your browser isolates local files.');
+        showToast('Work saved! Because you are opening a local file (file://), use Export Backup before replacing index.html.');
         return;
       }
 
@@ -2620,14 +2608,52 @@
       }
     }
 
+    function writeSafeStorage(key, value) {
+      let wrote = false;
+      try {
+        localStorage.setItem(key, value);
+        wrote = true;
+      } catch (e) {}
+      try {
+        sessionStorage.setItem(key, value);
+        wrote = true;
+      } catch (e) {}
+      try {
+        if (key === STORAGE_KEY) {
+          window.name = 'FD_STATE:' + value;
+          wrote = true;
+        }
+      } catch (e) {}
+      return wrote;
+    }
+
+    function readSafeStorage(key) {
+      try {
+        const v = localStorage.getItem(key);
+        if (v) return v;
+      } catch (e) {}
+      try {
+        const v = sessionStorage.getItem(key);
+        if (v) return v;
+      } catch (e) {}
+      try {
+        if (key === STORAGE_KEY && typeof window.name === 'string' && window.name.startsWith('FD_STATE:')) {
+          return window.name.slice('FD_STATE:'.length);
+        }
+      } catch (e) {}
+      return null;
+    }
+
     function manualSaveWork() {
-      const ok = saveState(true);
-      if (ok) {
+      const result = saveState(true);
+      if (result.ok) {
         const weekCount = Object.keys(appState.weeks || {}).length;
         const jobCount = appState.jobs.length;
-        showToast(`Saved! (${jobCount} job${jobCount === 1 ? '' : 's'} this week • ${weekCount} week${weekCount === 1 ? '' : 's'} stored).`);
+        const modeNote = result.persistent ? 'browser storage' : 'session memory (also click Export Backup for permanent file)';
+        showToast(`Saved to ${modeNote}! (${jobCount} job${jobCount === 1 ? '' : 's'} • ${weekCount} week${weekCount === 1 ? '' : 's'}).`);
       } else {
-        showToast('Could not write to browser storage — use Export Backup to save a JSON file.');
+        exportBackupJSON();
+        showToast('Browser storage blocked — downloaded JSON backup file directly to your computer!');
       }
     }
 
@@ -2691,90 +2717,37 @@
     }
 
     function saveState(updateBadge = false) {
-      try {
-        if (!appState.currentWeekKey) {
-          appState.currentWeekKey = getCurrentMondayIso();
-        }
-        appState.weeks[appState.currentWeekKey] = {
-          technicians: JSON.parse(JSON.stringify(appState.technicians)),
-          jobs: JSON.parse(JSON.stringify(appState.jobs)),
-          schedule: JSON.parse(JSON.stringify(appState.schedule)),
-          unscheduled: JSON.parse(JSON.stringify(appState.unscheduled))
-        };
-        const payload = {
-          roadFactor: appState.roadFactor,
-          currentWeekKey: appState.currentWeekKey,
-          weeks: appState.weeks
-        };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-        renderSavedWeeksDropdown();
-
-        const saveLabel = document.getElementById('manualSaveLabel');
-        if (saveLabel) {
-          const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-          saveLabel.textContent = updateBadge ? `Saved (${nowStr})` : `Save Work`;
-        }
-        return true;
-      } catch (e) {
-        return false;
+      if (!appState.currentWeekKey) {
+        appState.currentWeekKey = getCurrentMondayIso();
       }
-    }
-
-    function exportBackupJSON() {
-      const dataStr = JSON.stringify(appState, null, 2);
-      const blob = new Blob([dataStr], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `field-dispatch-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Exported offline JSON backup file.');
-    }
-
-    function importBackupJSON(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        try {
-          const parsed = JSON.parse(e.target.result);
-          if (Array.isArray(parsed.technicians) && Array.isArray(parsed.jobs)) {
-            appState = parsed;
-            document.getElementById('roadFactorSelect').value = String(appState.roadFactor || 1.25);
-            runAutoSchedule(false);
-            showToast('Imported dispatch roster & jobs successfully!');
-          } else {
-            showToast('Invalid dispatch JSON file.');
-          }
-        } catch (err) {
-          showToast('Could not parse JSON file.');
-        }
+      appState.weeks[appState.currentWeekKey] = {
+        technicians: JSON.parse(JSON.stringify(appState.technicians)),
+        jobs: JSON.parse(JSON.stringify(appState.jobs)),
+        schedule: JSON.parse(JSON.stringify(appState.schedule)),
+        unscheduled: JSON.parse(JSON.stringify(appState.unscheduled))
       };
-      reader.readAsText(file);
-      event.target.value = '';
-    }
+      const payload = {
+        roadFactor: appState.roadFactor,
+        currentWeekKey: appState.currentWeekKey,
+        weeks: appState.weeks
+      };
+      const serialized = JSON.stringify(payload);
+      renderSavedWeeksDropdown();
 
-    function saveState() {
+      let persistent = false;
       try {
-        if (appState.currentWeekKey) {
-          appState.weeks[appState.currentWeekKey] = {
-            technicians: JSON.parse(JSON.stringify(appState.technicians)),
-            jobs: JSON.parse(JSON.stringify(appState.jobs)),
-            schedule: JSON.parse(JSON.stringify(appState.schedule)),
-            unscheduled: JSON.parse(JSON.stringify(appState.unscheduled))
-          };
-        }
-        const payload = {
-          roadFactor: appState.roadFactor,
-          currentWeekKey: appState.currentWeekKey,
-          weeks: appState.weeks
-        };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-        renderSavedWeeksDropdown();
-      } catch (e) {
-        // Ignore storage quota errors
+        localStorage.setItem(STORAGE_KEY, serialized);
+        persistent = true;
+      } catch (e) {}
+
+      const anyWritten = persistent || writeSafeStorage(STORAGE_KEY, serialized);
+
+      const saveLabel = document.getElementById('manualSaveLabel');
+      if (saveLabel && anyWritten) {
+        const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        saveLabel.textContent = updateBadge ? `Saved (${nowStr})` : `Save Work`;
       }
+      return { ok: anyWritten, persistent };
     }
 
     function normalizeMondayIso(dateStr) {
@@ -2881,9 +2854,9 @@
 
     function loadState() {
       try {
-        let raw = localStorage.getItem(STORAGE_KEY);
+        let raw = readSafeStorage(STORAGE_KEY);
         if (!raw) {
-          raw = localStorage.getItem(`${STORAGE_KEY}_pre_update_backup`);
+          raw = readSafeStorage(`${STORAGE_KEY}_pre_update_backup`);
         }
         if (!raw) return false;
         const parsed = JSON.parse(raw);
