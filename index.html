@@ -1696,6 +1696,7 @@
         billingType,
         priority,
         preferredStartDay,
+        assignedTechIds: [],
         skill: 'Any'
       });
 
@@ -1791,8 +1792,32 @@
       if (!job) return;
       const count = Math.max(1, Math.min(5, Number(newCount) || 1));
       job.techsNeeded = count;
+      if (Array.isArray(job.assignedTechIds) && job.assignedTechIds.length > count) {
+        job.assignedTechIds = job.assignedTechIds.slice(0, count);
+      }
       runAutoSchedule(false);
       showToast(`Updated "${job.title}" to require ${count} technician${count > 1 ? 's' : ''}.`);
+    }
+
+    function updateJobAssignedTech(id, slotIndex, techId) {
+      const job = appState.jobs.find(j => j.id === id);
+      if (!job) return;
+      const needed = Math.max(1, Math.min(5, job.techsNeeded || 1));
+      if (!Array.isArray(job.assignedTechIds)) {
+        job.assignedTechIds = [];
+      }
+      while (job.assignedTechIds.length < needed) {
+        job.assignedTechIds.push('');
+      }
+      job.assignedTechIds[slotIndex] = techId || '';
+      // Clean trailing empty entries
+      while (job.assignedTechIds.length > 0 && !job.assignedTechIds[job.assignedTechIds.length - 1]) {
+        job.assignedTechIds.pop();
+      }
+      runAutoSchedule(false);
+      const tech = appState.technicians.find(t => t.id === techId);
+      const label = tech ? `${tech.name} (${tech.shortLocation || tech.locationLabel})` : 'Auto (Closest Available)';
+      showToast(`Updated "${job.title}" technician assignment to ${label}.`);
     }
 
     function updateJobStartDay(id, val) {
@@ -1881,8 +1906,11 @@
       const jobs = [...appState.jobs];
 
       // Normalize total days for each job from workDays + travelOutDays + returnTravelDays
-      // Sort jobs: Fixed start-day jobs first, then Highest Urgency/Priority rank (P1 -> P4), then highest total crew-days
+      // Sort jobs: Manually pinned tech/start-day jobs first, then Highest Urgency/Priority rank (P1 -> P4), then highest total crew-days
       jobs.sort((a, b) => {
+        const pinnedTechA = Array.isArray(a.assignedTechIds) && a.assignedTechIds.some(Boolean) ? 0 : 1;
+        const pinnedTechB = Array.isArray(b.assignedTechIds) && b.assignedTechIds.some(Boolean) ? 0 : 1;
+        if (pinnedTechA !== pinnedTechB) return pinnedTechA - pinnedTechB;
         const fixedA = (a.preferredStartDay !== null && a.preferredStartDay !== undefined) ? 0 : 1;
         const fixedB = (b.preferredStartDay !== null && b.preferredStartDay !== undefined) ? 0 : 1;
         if (fixedA !== fixedB) return fixedA - fixedB;
@@ -1906,6 +1934,9 @@
 
       jobs.forEach(job => {
         const requiredCount = Math.max(1, Math.min(techs.length, job.techsNeeded || 1));
+        const manualTechIds = Array.isArray(job.assignedTechIds)
+          ? [...new Set(job.assignedTechIds.filter(Boolean))].slice(0, requiredCount)
+          : [];
         const hasFixedStart = job.preferredStartDay !== null && job.preferredStartDay !== undefined && !Number.isNaN(Number(job.preferredStartDay));
         const fixedStart = hasFixedStart ? Number(job.preferredStartDay) : null;
         let bestWindow = null;
@@ -1968,10 +1999,20 @@
             }
           });
 
-          if (candidates.length >= requiredCount) {
-            // Pick the closest `requiredCount` technicians for this window
-            candidates.sort((a, b) => a.travelEval.bestHours - b.travelEval.bestHours);
-            const selectedGroup = candidates.slice(0, requiredCount);
+          // Ensure all manually pinned technicians are available in this window
+          const pinnedCandidates = manualTechIds
+            .map(tid => candidates.find(c => c.tech.id === tid))
+            .filter(Boolean);
+
+          if (pinnedCandidates.length === manualTechIds.length && candidates.length >= requiredCount) {
+            // Fill any remaining crew slots with the closest available unpinned technicians
+            const remainingCandidates = candidates
+              .filter(c => !manualTechIds.includes(c.tech.id))
+              .sort((a, b) => a.travelEval.bestHours - b.travelEval.bestHours);
+            const selectedGroup = [
+              ...pinnedCandidates,
+              ...remainingCandidates.slice(0, requiredCount - pinnedCandidates.length)
+            ];
             const totalHours = selectedGroup.reduce((sum, c) => sum + c.travelEval.bestHours, 0);
             const windowScore = totalHours + startDay * 0.25 * requiredCount;
 
@@ -1990,6 +2031,7 @@
             const assignment = {
               jobId: job.id,
               techId: opt.tech.id,
+              isManualTech: manualTechIds.includes(opt.tech.id),
               crewIndex: idx + 1,
               crewTotal: requiredCount,
               startDay: opt.startDay,
@@ -2022,9 +2064,16 @@
         } else {
           const bd = getJobDayBreakdown(job);
           const dayHeaders = getFormattedWeekDates();
+          const manualTechNames = manualTechIds
+            .map(tid => appState.technicians.find(t => t.id === tid)?.name)
+            .filter(Boolean);
           let reason = '';
           if (bd.totalDays > 5) {
             reason = `Total allocated days (${bd.totalDays}d: ${bd.workDays}d work + ${bd.travelOutDays}d out + ${bd.returnTravelDays}d return) exceeds the 5-day Mon–Fri workweek`;
+          } else if (manualTechNames.length > 0 && hasFixedStart) {
+            reason = `Assigned tech${manualTechNames.length > 1 ? 's' : ''} (${manualTechNames.join(', ')}) unavailable for ${bd.totalDays} day${bd.totalDays > 1 ? 's' : ''} starting ${dayHeaders[fixedStart]}`;
+          } else if (manualTechNames.length > 0) {
+            reason = `Assigned tech${manualTechNames.length > 1 ? 's' : ''} (${manualTechNames.join(', ')}) do not have ${bd.totalDays} consecutive open shift day${bd.totalDays > 1 ? 's' : ''}`;
           } else if (hasFixedStart && fixedStart + bd.totalDays > 5) {
             reason = `Starting on ${dayHeaders[fixedStart]} with ${bd.totalDays} total day${bd.totalDays > 1 ? 's' : ''} extends past Friday`;
           } else if (hasFixedStart) {
@@ -2107,11 +2156,23 @@
         const billingType = j.billingType === 'Warranty' ? 'Warranty' : 'Customer Pay';
         const dayHeaders = getFormattedWeekDates();
         const prefStart = (j.preferredStartDay !== null && j.preferredStartDay !== undefined) ? Number(j.preferredStartDay) : 'auto';
+        const manualTechIds = Array.isArray(j.assignedTechIds) ? j.assignedTechIds : [];
+        const techSelectorsHtml = Array.from({ length: needed }, (_, slotIdx) => {
+          const selectedTechId = manualTechIds[slotIdx] || '';
+          const slotLabel = needed > 1 ? `Tech ${slotIdx + 1}: ` : 'Tech: ';
+          return `
+            <select onchange="updateJobAssignedTech('${j.id}', ${slotIdx}, this.value)" title="Manually assign technician or leave on Auto" style="width:auto; padding:2px 6px; font-size:0.71rem; font-weight:700; border-radius:6px; background:${selectedTechId ? '#dcfce7' : '#f1f5f9'}; color:${selectedTechId ? '#166534' : '#334155'}; border:1px solid ${selectedTechId ? '#86efac' : '#cbd5e1'}; cursor:pointer;">
+              <option value="" ${!selectedTechId ? 'selected' : ''}>${slotLabel}Auto</option>
+              ${appState.technicians.map(t => `<option value="${t.id}" ${selectedTechId === t.id ? 'selected' : ''}>${slotLabel}${escapeHtml(t.name)} (${escapeHtml((t.shortLocation || t.locationLabel).split(',')[0])})</option>`).join('')}
+            </select>
+          `;
+        }).join('');
         const assignedBadges = jobAssignments.map(s => {
           const t = appState.technicians.find(tech => tech.id === s.techId);
           const travel = s.travelEval || evaluateTravelMode(s.dispatchMiles);
           if (!t) return '';
-          return `<span class="badge badge-green">→ ${escapeHtml(t.name)} (${dayHeaders[s.startDay]} • ${s.dispatchMiles} mi • ${travel.icon} ${travel.mode})</span>`;
+          const pinIcon = s.isManualTech ? '📌 ' : '';
+          return `<span class="badge badge-green">${pinIcon}→ ${escapeHtml(t.name)} (${dayHeaders[s.startDay]} • ${s.dispatchMiles} mi • ${travel.icon} ${travel.mode})</span>`;
         }).join(' ');
 
         return `
@@ -2124,6 +2185,7 @@
                 <span class="badge badge-blue">Total: ${bd.totalDays}d</span>
               </div>
               <div style="font-size:0.75rem; color:var(--text-muted); margin-top:5px; display:flex; flex-wrap:wrap; align-items:center; gap:5px;">
+                ${techSelectorsHtml}
                 <select onchange="updateJobStartDay('${j.id}', this.value)" title="Manual start date / day" style="width:auto; padding:2px 6px; font-size:0.71rem; font-weight:700; border-radius:6px; background:${prefStart !== 'auto' ? '#dbeafe' : '#f1f5f9'}; color:${prefStart !== 'auto' ? '#1e40af' : '#334155'}; border:1px solid ${prefStart !== 'auto' ? '#93c5fd' : '#cbd5e1'}; cursor:pointer;">
                   <option value="auto" ${prefStart === 'auto' ? 'selected' : ''}>Start: Auto</option>
                   ${dayHeaders.map((label, idx) => `<option value="${idx}" ${prefStart === idx ? 'selected' : ''}>Start: ${escapeHtml(label)}</option>`).join('')}
