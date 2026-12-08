@@ -3177,46 +3177,166 @@
       const dayHeaders = getFormattedWeekDates();
       const weekLabel = appState.currentWeekKey || document.getElementById('weekStartInput')?.value || '';
       const scheduledJobIds = new Set(appState.schedule.map(s => s.jobId));
-      let lines = [
-        `WEEKLY FIELD DISPATCH SCHEDULE — Week of ${weekLabel} (${dayHeaders[0]} – ${dayHeaders[4]})`,
-        `Scheduled: ${scheduledJobIds.size}/${appState.jobs.length} jobs (${appState.schedule.length} tech dispatches) | Total Travel: ${appState.schedule.reduce((s, x) => s + x.dispatchMiles, 0)} mi`,
-        '--------------------------------------------------'
-      ];
+      const totalMiles = appState.schedule.reduce((s, x) => s + x.dispatchMiles, 0);
 
-      for (let d = 0; d < 5; d++) {
-        lines.push(`\n${DAY_NAMES[d].toUpperCase()} (${dayHeaders[d]}):`);
-        const activeToday = appState.schedule.filter(s => d >= s.startDay && d <= s.endDay);
-        const offTechs = appState.technicians.filter(t => !t.availableDays.includes(d));
+      // 1. Build HTML Calendar Table (renders as a styled visual calendar grid in Outlook, Gmail, Word, Teams & Excel)
+      const headerCellsHtml = DAY_NAMES.map((d, i) =>
+        `<th style="border:1px solid #cbd5e1; background:#0f172a; color:#ffffff; padding:8px 10px; text-align:left; font-size:12px; width:18%;">${DAY_SHORT[i]} (${dayHeaders[i]})</th>`
+      ).join('');
 
-        if (activeToday.length === 0) {
-          lines.push('  • No active dispatches');
-        } else {
-          activeToday.forEach(s => {
-            const tech = appState.technicians.find(t => t.id === s.techId);
-            const job = appState.jobs.find(j => j.id === s.jobId);
-            if (!tech || !job) return;
-            const phase = getPhaseForOffset(job, d - s.startDay);
-            const travel = s.travelEval || evaluateTravelMode(s.dispatchMiles);
-            const reqText = job.requestNumber ? `[#${job.requestNumber}] ` : '';
-            lines.push(`  • ${tech.name} → ${reqText}${job.title} (${job.shortLocation}) | ${phase.label} | ${travel.mode} ${s.dispatchMiles} mi`);
-          });
+      const bodyRowsHtml = appState.technicians.map(tech => {
+        const cityShort = (tech.shortLocation || tech.locationLabel).split(',')[0];
+        let rowCells = `
+          <td style="border:1px solid #cbd5e1; background:#f8fafc; padding:8px 10px; vertical-align:top; font-size:12px; color:#0f172a; width:10%;">
+            <strong>${escapeHtml(tech.name)}</strong><br/>
+            <span style="color:#64748b; font-size:11px;">${escapeHtml(cityShort)}</span>
+          </td>
+        `;
+
+        let day = 0;
+        while (day < 5) {
+          const assignment = appState.schedule.find(s => s.techId === tech.id && s.startDay === day);
+          if (assignment) {
+            const job = appState.jobs.find(j => j.id === assignment.jobId);
+            const span = Math.min(assignment.daysCount, 5 - day);
+            const travel = assignment.travelEval || evaluateTravelMode(assignment.dispatchMiles);
+            const bd = getJobDayBreakdown(job);
+            const reqText = job.requestNumber ? `[#${escapeHtml(job.requestNumber)}] ` : '';
+            const crewBadge = (assignment.crewTotal || 1) > 1 ? ` • Crew ${assignment.crewIndex}/${assignment.crewTotal}` : '';
+            const phaseSummary = [
+              bd.travelOutDays > 0 ? `${bd.travelOutDays}d Out` : '',
+              `${bd.workDays}d Work`,
+              bd.returnDays > 0 ? `${bd.returnDays}d Ret` : ''
+            ].filter(Boolean).join(' + ');
+
+            rowCells += `
+              <td colspan="${span}" style="border:1px solid #cbd5e1; background:${tech.color}; color:#ffffff; padding:8px 10px; vertical-align:top; font-size:12px;">
+                <div style="font-weight:700; font-size:12px; margin-bottom:2px;">${reqText}${escapeHtml(job.title)}</div>
+                <div style="font-size:11px; opacity:0.95;">📍 ${escapeHtml(job.shortLocation)}${crewBadge}</div>
+                <div style="font-size:11px; opacity:0.9; margin-top:2px;">${phaseSummary} • ${travel.mode} ${assignment.dispatchMiles} mi</div>
+              </td>
+            `;
+            day += span;
+            continue;
+          }
+
+          const coveredByEarlier = appState.schedule.find(s => s.techId === tech.id && day > s.startDay && day <= s.endDay);
+          if (coveredByEarlier) {
+            day++;
+            continue;
+          }
+
+          if (!tech.availableDays.includes(day)) {
+            rowCells += `<td style="border:1px solid #cbd5e1; background:#f1f5f9; color:#94a3b8; text-align:center; vertical-align:middle; font-size:11px; font-weight:700; padding:8px;">PTO</td>`;
+          } else {
+            rowCells += `<td style="border:1px solid #cbd5e1; background:#ffffff; color:#94a3b8; text-align:center; vertical-align:middle; font-size:11px; padding:8px;">Open</td>`;
+          }
+          day++;
         }
 
-        if (offTechs.length > 0) {
-          lines.push(`  • PTO / Off Shift: ${offTechs.map(t => t.name).join(', ')}`);
+        return `<tr>${rowCells}</tr>`;
+      }).join('');
+
+      const htmlCalendar = `
+        <div style="font-family:Calibri, Arial, sans-serif; color:#0f172a;">
+          <div style="font-size:14px; font-weight:700; margin-bottom:4px;">
+            Weekly Field Dispatch Calendar — Week of ${escapeHtml(weekLabel)} (${dayHeaders[0]} – ${dayHeaders[4]})
+          </div>
+          <div style="font-size:11px; color:#475569; margin-bottom:8px;">
+            Scheduled: ${scheduledJobIds.size}/${appState.jobs.length} jobs (${appState.schedule.length} tech dispatches) | Total Travel: ${totalMiles.toLocaleString()} mi
+          </div>
+          <table style="border-collapse:collapse; width:100%; max-width:960px; table-layout:fixed;">
+            <thead>
+              <tr>
+                <th style="border:1px solid #cbd5e1; background:#0f172a; color:#ffffff; padding:8px 10px; text-align:left; font-size:12px; width:10%;">Tech</th>
+                ${headerCellsHtml}
+              </tr>
+            </thead>
+            <tbody>
+              ${bodyRowsHtml}
+            </tbody>
+          </table>
+        </div>
+      `.trim();
+
+      // 2. Build Tab-Separated Grid (TSV) fallback so pasting into plain-text or Excel cells aligns into columns
+      const tsvRows = [
+        [`Week of ${weekLabel} (${dayHeaders[0]} - ${dayHeaders[4]})`, ...DAY_NAMES.map((d, i) => `${DAY_SHORT[i]} ${dayHeaders[i]}`)].join('\t')
+      ];
+      appState.technicians.forEach(tech => {
+        const cols = [`${tech.name} (${(tech.shortLocation || tech.locationLabel).split(',')[0]})`];
+        for (let d = 0; d < 5; d++) {
+          const active = appState.schedule.find(s => s.techId === tech.id && d >= s.startDay && d <= s.endDay);
+          if (active) {
+            const job = appState.jobs.find(j => j.id === active.jobId);
+            const phase = getPhaseForOffset(job, d - active.startDay);
+            const reqText = job.requestNumber ? `#${job.requestNumber} ` : '';
+            cols.push(`${reqText}${job.title} - ${job.shortLocation} (${phase.label})`);
+          } else if (!tech.availableDays.includes(d)) {
+            cols.push('PTO');
+          } else {
+            cols.push('Open');
+          }
+        }
+        tsvRows.push(cols.join('\t'));
+      });
+      const tsvText = tsvRows.join('\n');
+
+      // Copy rich HTML table + plain-text TSV simultaneously
+      const copyFallback = () => {
+        const container = document.createElement('div');
+        container.innerHTML = htmlCalendar;
+        container.style.position = 'fixed';
+        container.style.left = '-9999px';
+        container.style.top = '0';
+        document.body.appendChild(container);
+
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(container);
+        selection.removeAllRanges();
+        selection.addRange(range);
+
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch (e) {
+          ok = false;
+        }
+        selection.removeAllRanges();
+        document.body.removeChild(container);
+
+        if (!ok) {
+          const ta = document.createElement('textarea');
+          ta.value = tsvText;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        showToast(`Excel/Calendar table for week of ${weekLabel} copied! Paste into Email, Teams, or Excel.`);
+      };
+
+      if (navigator.clipboard && window.ClipboardItem) {
+        try {
+          const item = new ClipboardItem({
+            'text/html': new Blob([htmlCalendar], { type: 'text/html' }),
+            'text/plain': new Blob([tsvText], { type: 'text/plain' })
+          });
+          navigator.clipboard.write([item]).then(() => {
+            showToast(`Excel/Calendar table for week of ${weekLabel} copied! Paste into Email, Teams, or Excel.`);
+          }).catch(() => {
+            copyFallback();
+          });
+          return;
+        } catch (e) {
+          copyFallback();
+          return;
         }
       }
-
-      const tempArea = document.createElement('textarea');
-      tempArea.value = lines.join('\n');
-      tempArea.style.position = 'fixed';
-      tempArea.style.opacity = '0';
-      document.body.appendChild(tempArea);
-      tempArea.select();
-      document.execCommand('copy');
-      document.body.removeChild(tempArea);
-
-      showToast(`Schedule for week of ${weekLabel} copied to clipboard!`);
+      copyFallback();
     }
 
     /* --------------------------------------------------------------------------
