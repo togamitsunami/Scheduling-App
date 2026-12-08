@@ -541,7 +541,57 @@
       width: 100%;
       height: auto;
       display: block;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .map-svg:active {
+      cursor: grabbing;
+    }
+
+    .map-svg.pinning-mode {
       cursor: crosshair;
+    }
+
+    .map-zoom-controls {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 4px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+      z-index: 10;
+    }
+
+    .map-zoom-controls button {
+      padding: 3px 8px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      border-radius: 6px;
+      background: #ffffff;
+      color: var(--text-main);
+      border: 1px solid var(--border);
+    }
+
+    .map-zoom-controls button:hover {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: #bfdbfe;
+    }
+
+    .map-zoom-level {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 0 5px;
+      min-width: 40px;
+      text-align: center;
     }
 
     .pin-banner {
@@ -787,7 +837,7 @@
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
                 Territory Map (East of the Rockies)
               </div>
-              <div style="display:flex; gap:6px; align-items:center;">
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
                 <button type="button" class="btn-outline" style="padding:4px 8px; font-size:0.72rem;" onclick="activateMapPinMode('job')">Pin Job on Map</button>
                 <button type="button" class="btn-outline" id="mapFullscreenBtn" style="padding:4px 8px; font-size:0.72rem;" onclick="toggleMapFullscreen()" title="Expand or exit full-screen map (Esc)">⛶ Full Screen</button>
               </div>
@@ -798,12 +848,19 @@
                   <span id="pinModeText">Click anywhere on the grid to place location.</span>
                   <button type="button" onclick="cancelMapPinMode()" style="padding:2px 8px; font-size:0.72rem; background:#fff; border:1px solid #d97706; color:#92400e;">Cancel</button>
                 </div>
+                <div class="map-zoom-controls" title="Zoom in/out or drag map to pan">
+                  <button type="button" onclick="zoomTerritoryMap(-0.35)" title="Zoom Out (−)">−</button>
+                  <span class="map-zoom-level" id="mapZoomLevelLabel">100%</span>
+                  <button type="button" onclick="zoomTerritoryMap(0.35)" title="Zoom In (+)">+</button>
+                  <button type="button" onclick="resetTerritoryMapZoom()" title="Reset Zoom &amp; Pan">Reset</button>
+                </div>
                 <svg id="territorySvg" class="map-svg" viewBox="0 0 560 440" xmlns="http://www.w3.org/2000/svg"></svg>
               </div>
               <div style="display:flex; flex-wrap:wrap; gap:12px; margin-top:10px; font-size:0.75rem; color:var(--text-muted);">
                 <span><strong>● Circle:</strong> Tech Home Base</span>
                 <span><strong>■ Square:</strong> Job Site</span>
                 <span><strong>- - Dashed Line:</strong> Assigned Dispatch Route</span>
+                <span><strong>🔍 Tip:</strong> Scroll wheel or +/− to zoom, drag to pan</span>
               </div>
               <div id="routeDistanceSummary" style="margin-top:10px; display:flex; flex-direction:column; gap:6px; font-size:0.78rem; color:var(--text-muted);"></div>
             </div>
@@ -1379,66 +1436,194 @@
     };
 
     let mapPinTarget = null; // 'job' | null
+    let mapView = {
+      scale: 1,
+      panX: 0,
+      panY: 0,
+      isDragging: false,
+      dragMoved: false,
+      startClientX: 0,
+      startClientY: 0,
+      startPanX: 0,
+      startPanY: 0
+    };
 
-    /* --------------------------------------------------------------------------
-       DEFAULT & SAMPLE DATA
-       -------------------------------------------------------------------------- */
+    // Detailed Coastline, Great Lakes & State Boundaries for US East of the Rockies ([lon, lat])
+    const US_EAST_COASTLINE = [
+      [-106.5, 49.0], [-104.05, 49.0], [-97.2, 49.0], [-95.15, 49.0], [-94.6, 48.7],
+      [-92.2, 48.3], [-89.6, 48.0], [-88.4, 48.2], [-87.0, 46.5], [-84.6, 46.5],
+      [-83.5, 45.8], [-82.5, 44.8], [-82.4, 43.0], [-83.1, 42.1], [-82.5, 41.5],
+      [-80.5, 42.0], [-79.0, 42.9], [-78.9, 43.3], [-76.2, 43.6], [-76.1, 44.2],
+      [-74.8, 45.0], [-71.5, 45.0], [-70.7, 45.3], [-69.2, 47.4], [-67.8, 47.0],
+      [-67.0, 45.1], [-67.2, 44.6], [-68.8, 44.3], [-70.2, 43.6], [-70.8, 42.9],
+      [-70.0, 41.7], [-71.4, 41.4], [-72.8, 41.2], [-73.9, 40.6], [-74.0, 40.4],
+      [-74.8, 39.0], [-75.5, 39.6], [-75.1, 38.8], [-75.9, 37.1], [-76.3, 36.9],
+      [-75.5, 35.8], [-75.5, 35.2], [-76.5, 34.7], [-77.9, 33.9], [-79.2, 33.3],
+      [-79.9, 32.7], [-80.8, 32.0], [-81.4, 30.7], [-81.3, 29.8], [-80.5, 28.4],
+      [-80.0, 26.8], [-80.1, 25.7], [-80.4, 25.2], [-81.1, 25.2], [-81.8, 26.1],
+      [-82.2, 26.8], [-82.7, 27.6], [-82.8, 28.9], [-83.9, 30.0], [-85.3, 29.7],
+      [-86.6, 30.4], [-87.5, 30.3], [-88.1, 30.3], [-89.1, 30.3], [-89.3, 29.2],
+      [-90.2, 29.1], [-91.4, 29.6], [-93.8, 29.7], [-94.8, 29.4], [-95.4, 28.9],
+      [-96.9, 28.1], [-97.2, 26.0], [-97.5, 25.9], [-99.1, 26.4], [-99.5, 27.5],
+      [-100.3, 28.6], [-101.4, 29.8], [-103.1, 29.0], [-104.7, 30.6], [-106.5, 31.8]
+    ];
+
+    const LAKE_MICHIGAN_POLY = [
+      [-87.8, 45.8], [-86.8, 46.0], [-85.0, 45.8], [-85.6, 44.8], [-86.4, 43.8],
+      [-86.3, 42.1], [-87.0, 41.6], [-87.6, 41.9], [-87.8, 43.0], [-87.5, 44.5],
+      [-87.7, 45.2]
+    ];
+
+    const US_STATE_BORDERS = [
+      // Plains / Rockies Front Range (MT, WY, CO, NM, ND, SD, NE, KS, OK, TX)
+      [[-104.05, 49.0], [-104.05, 41.0]], // MT/ND, MT/SD, WY/SD, WY/NE
+      [[-106.5, 45.0], [-104.05, 45.0]], // MT/WY
+      [[-106.5, 41.0], [-102.05, 41.0], [-102.05, 37.0]], // WY/CO, NE/CO, KS/CO
+      [[-106.5, 37.0], [-103.0, 37.0], [-103.0, 36.5], [-100.0, 36.5], [-100.0, 34.5]], // CO/NM, OK Panhandle, TX/OK West
+      [[-103.0, 36.5], [-103.0, 32.0], [-106.5, 32.0]], // NM/TX
+      [[-104.05, 45.95], [-96.56, 45.95]], // ND/SD
+      [[-104.05, 43.0], [-98.5, 43.0], [-96.45, 42.5]], // SD/NE
+      [[-102.05, 40.0], [-95.3, 40.0]], // NE/KS
+      [[-100.0, 37.0], [-94.62, 37.0]], // KS/OK
+      [[-100.0, 34.5], [-98.0, 34.0], [-96.5, 33.9], [-94.04, 33.55]], // TX/OK Red River
+      // Mississippi River Corridor & Central Midwest (MN, IA, MO, AR, LA)
+      [[-97.2, 49.0], [-96.56, 45.95], [-96.45, 43.5]], // ND/MN, SD/MN
+      [[-96.45, 43.5], [-91.2, 43.5]], // MN/IA
+      [[-95.77, 40.6], [-91.4, 40.6]], // IA/MO
+      [[-94.62, 37.0], [-94.62, 36.5], [-90.15, 36.5], [-90.38, 36.0]], // MO/AR
+      [[-94.04, 33.02], [-91.15, 33.02]], // AR/LA
+      [[-94.04, 33.55], [-94.04, 31.95], [-93.55, 31.0], [-93.8, 29.7]], // TX/LA Sabine
+      [[-92.2, 48.3], [-92.1, 46.78], [-92.9, 45.6], [-92.8, 44.7], [-91.2, 43.5]], // MN/WI
+      [[-91.2, 43.5], [-90.65, 42.5], [-90.15, 41.8], [-91.05, 41.4], [-91.4, 40.6]], // IA/IL
+      [[-91.4, 40.6], [-90.18, 38.63], [-89.5, 37.7], [-89.15, 37.0]], // MO/IL
+      [[-89.15, 37.0], [-90.38, 36.0], [-91.15, 33.02]], // KY/MO, TN/AR, MS/AR
+      [[-91.15, 33.02], [-91.55, 31.0], [-89.75, 31.0], [-89.55, 30.2]], // LA/MS
+      // Great Lakes & Ohio Valley (WI, IL, MI, IN, OH, KY, TN, MS, AL)
+      [[-90.65, 42.5], [-87.8, 42.5]], // WI/IL
+      [[-90.2, 46.5], [-88.0, 45.8], [-87.8, 45.2]], // Upper Peninsula WI/MI
+      [[-87.52, 41.76], [-87.52, 37.9]], // IL/IN
+      [[-86.3, 41.76], [-84.8, 41.76], [-83.45, 41.73]], // MI/IN, MI/OH
+      [[-84.8, 41.76], [-84.8, 39.1]], // IN/OH
+      [[-89.15, 37.0], [-87.9, 37.9], [-85.76, 38.25], [-84.8, 39.1], [-83.7, 38.65], [-82.59, 38.42]], // IN/KY, OH/KY Ohio River
+      [[-89.5, 36.5], [-88.05, 36.5], [-87.85, 36.65], [-83.68, 36.6]], // KY/TN
+      [[-90.3, 35.0], [-88.2, 35.0]], // TN/MS
+      [[-88.2, 35.0], [-85.6, 35.0]], // TN/AL
+      [[-88.2, 35.0], [-88.1, 32.8], [-88.45, 30.4]], // MS/AL
+      // Southeast & Mid-Atlantic (FL, GA, SC, NC, VA, WV, MD, DE, PA)
+      [[-85.6, 35.0], [-85.1, 32.8], [-84.9, 32.2], [-85.0, 31.0]], // AL/GA
+      [[-87.6, 31.0], [-85.0, 31.0]], // AL/FL
+      [[-85.0, 31.0], [-84.85, 30.7], [-82.2, 30.57], [-82.05, 30.36], [-81.45, 30.71]], // GA/FL
+      [[-85.6, 35.0], [-84.3, 35.0], [-83.1, 35.0]], // TN/GA, TN/NC West
+      [[-83.1, 35.0], [-82.3, 34.4], [-81.1, 32.05]], // GA/SC Savannah River
+      [[-83.1, 35.0], [-82.4, 35.2], [-81.05, 35.15], [-80.7, 35.1], [-79.68, 34.8], [-78.55, 33.86]], // NC/SC
+      [[-84.3, 35.0], [-83.7, 35.55], [-82.95, 35.95], [-81.68, 36.59]], // TN/NC Border
+      [[-83.68, 36.6], [-81.68, 36.59], [-75.86, 36.55]], // KY/VA, NC/VA
+      [[-82.59, 38.42], [-81.97, 37.54], [-81.22, 37.23], [-80.2, 37.5], [-79.2, 38.45], [-78.35, 39.15], [-77.72, 39.32]], // KY/WV, VA/WV
+      [[-80.52, 41.98], [-80.52, 40.64], [-80.6, 39.72]], // OH/PA, OH/WV
+      [[-80.52, 39.72], [-79.48, 39.72], [-79.48, 39.2], [-78.45, 39.65], [-77.72, 39.32]], // PA/WV, MD/WV
+      [[-80.52, 39.72], [-75.79, 39.72]], // PA/MD Mason-Dixon
+      [[-77.72, 39.32], [-77.04, 38.91], [-76.95, 38.35], [-75.86, 37.95]], // MD/VA Potomac
+      [[-75.79, 39.72], [-75.79, 38.45], [-75.05, 38.45]], // MD/DE
+      // Northeast & New England (NJ, NY, CT, RI, MA, VT, NH, ME)
+      [[-79.76, 42.27], [-79.76, 42.0], [-75.36, 42.0], [-74.69, 41.36]], // PA/NY
+      [[-75.36, 42.0], [-74.76, 40.22], [-75.55, 39.74]], // PA/NJ Delaware River
+      [[-74.69, 41.36], [-73.9, 40.9]], // NY/NJ
+      [[-73.5, 45.0], [-73.35, 43.6], [-73.25, 42.75], [-73.5, 42.05], [-73.73, 41.1]], // NY/VT, NY/MA, NY/CT
+      [[-73.5, 42.05], [-71.8, 42.02]], // MA/CT
+      [[-71.8, 42.02], [-71.8, 41.32]], // CT/RI
+      [[-71.8, 42.02], [-71.38, 42.02], [-71.12, 41.68]], // MA/RI
+      [[-73.25, 42.75], [-72.46, 42.73], [-71.3, 42.7], [-70.82, 42.87]], // VT/MA, NH/MA
+      [[-71.5, 45.0], [-71.55, 44.3], [-72.05, 44.0], [-72.55, 42.73]], // VT/NH Connecticut River
+      [[-71.08, 45.3], [-70.97, 43.3], [-70.71, 43.07]] // NH/ME
+    ];
+
+    const STATE_ABBR_LABELS = [
+      { code: 'MT', lat: 47.0, lon: -105.2 },
+      { code: 'ND', lat: 47.5, lon: -100.3 },
+      { code: 'SD', lat: 44.4, lon: -100.2 },
+      { code: 'WY', lat: 43.0, lon: -105.3 },
+      { code: 'NE', lat: 41.5, lon: -99.6 },
+      { code: 'KS', lat: 38.5, lon: -98.3 },
+      { code: 'OK', lat: 35.5, lon: -97.3 },
+      { code: 'TX', lat: 31.4, lon: -99.0 },
+      { code: 'CO', lat: 39.0, lon: -104.5 },
+      { code: 'NM', lat: 34.6, lon: -104.8 },
+      { code: 'MN', lat: 46.2, lon: -94.3 },
+      { code: 'IA', lat: 42.0, lon: -93.4 },
+      { code: 'MO', lat: 38.4, lon: -92.5 },
+      { code: 'AR', lat: 34.8, lon: -92.4 },
+      { code: 'LA', lat: 31.0, lon: -92.0 },
+      { code: 'WI', lat: 44.5, lon: -89.8 },
+      { code: 'IL', lat: 40.0, lon: -89.2 },
+      { code: 'MI', lat: 43.4, lon: -84.6 },
+      { code: 'IN', lat: 39.9, lon: -86.2 },
+      { code: 'OH', lat: 40.3, lon: -82.7 },
+      { code: 'KY', lat: 37.5, lon: -85.3 },
+      { code: 'TN', lat: 35.8, lon: -86.3 },
+      { code: 'MS', lat: 32.7, lon: -89.7 },
+      { code: 'AL', lat: 32.8, lon: -86.8 },
+      { code: 'FL', lat: 28.4, lon: -81.7 },
+      { code: 'GA', lat: 32.7, lon: -83.4 },
+      { code: 'SC', lat: 33.9, lon: -80.9 },
+      { code: 'NC', lat: 35.6, lon: -79.4 },
+      { code: 'VA', lat: 37.5, lon: -78.6 },
+      { code: 'WV', lat: 38.7, lon: -80.6 },
+      { code: 'PA', lat: 40.9, lon: -77.7 },
+      { code: 'NY', lat: 42.9, lon: -75.5 },
+      { code: 'ME', lat: 45.2, lon: -69.2 }
+    ];
+
     function getDefaultTechnicians() {
       return [
         {
           id: 'tech_ah',
           name: 'AH',
-          skill: 'General',
           locationLabel: 'Dallas, TX',
           shortLocation: 'Dallas, TX',
           x: 32.78,
           y: -96.80,
-          availableDays: [0, 1, 2, 3, 4],
-          color: TECH_PALETTE[0]
+          color: TECH_PALETTE[0],
+          availableDays: [0, 1, 2, 3, 4]
         },
         {
           id: 'tech_jj',
           name: 'JJ',
-          skill: 'General',
           locationLabel: 'West End, NC',
           shortLocation: 'West End, NC',
           x: 35.24,
           y: -79.55,
-          availableDays: [0, 1, 2, 3, 4],
-          color: TECH_PALETTE[1]
+          color: TECH_PALETTE[1],
+          availableDays: [0, 1, 2, 3, 4]
         },
         {
           id: 'tech_jc',
           name: 'JC',
-          skill: 'General',
           locationLabel: 'Jacksonville, FL',
           shortLocation: 'Jacksonville, FL',
           x: 30.33,
           y: -81.66,
-          availableDays: [0, 1, 2, 3, 4],
-          color: TECH_PALETTE[2]
+          color: TECH_PALETTE[2],
+          availableDays: [0, 1, 2, 3, 4]
         },
         {
           id: 'tech_mt',
           name: 'MT',
-          skill: 'General',
           locationLabel: 'Palm Bay, FL',
           shortLocation: 'Palm Bay, FL',
           x: 28.03,
           y: -80.59,
-          availableDays: [0, 1, 2, 3, 4],
-          color: TECH_PALETTE[3]
+          color: TECH_PALETTE[3],
+          availableDays: [0, 1, 2, 3, 4]
         },
         {
           id: 'tech_gp',
           name: 'GP',
-          skill: 'General',
           locationLabel: 'Salisbury, NC',
           shortLocation: 'Salisbury, NC',
           x: 35.67,
           y: -80.47,
-          availableDays: [0, 1, 2, 3, 4],
-          color: TECH_PALETTE[4]
+          color: TECH_PALETTE[4],
+          availableDays: [0, 1, 2, 3, 4]
         }
       ];
     }
@@ -1455,6 +1640,45 @@
       appState.unscheduled = [];
       runAutoSchedule(false);
       if (notify) showToast('Job queue cleared. Ready to add your service jobs.');
+    }
+
+    function latLonToSvg(lat, lon) {
+      const padX = 35;
+      const padY = 25;
+      const w = 490;
+      const h = 380;
+      const normX = (lon - MAP_BOUNDS.minLon) / (MAP_BOUNDS.maxLon - MAP_BOUNDS.minLon);
+      const normY = (MAP_BOUNDS.maxLat - lat) / (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat);
+      return {
+        px: padX + Math.max(0, Math.min(1, normX)) * w,
+        py: padY + Math.max(0, Math.min(1, normY)) * h
+      };
+    }
+
+    function svgToLatLon(px, py) {
+      const padX = 35;
+      const padY = 25;
+      const w = 490;
+      const h = 380;
+      const normX = Math.max(0, Math.min(1, (px - padX) / w));
+      const normY = Math.max(0, Math.min(1, (py - padY) / h));
+      return {
+        lat: Number((MAP_BOUNDS.maxLat - normY * (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat)).toFixed(2)),
+        lon: Number((MAP_BOUNDS.minLon + normX * (MAP_BOUNDS.maxLon - MAP_BOUNDS.minLon)).toFixed(2))
+      };
+    }
+
+    function findNearestCity(lat, lon) {
+      let best = ZONE_PRESETS[0];
+      let bestDist = Infinity;
+      for (const z of ZONE_PRESETS) {
+        const d = Math.hypot(z.lat - lat, z.lon - lon);
+        if (d < bestDist) {
+          bestDist = d;
+          best = z;
+        }
+      }
+      return best;
     }
 
     /* --------------------------------------------------------------------------
@@ -1558,13 +1782,17 @@
       mapPinTarget = target;
       const banner = document.getElementById('pinModeBanner');
       const text = document.getElementById('pinModeText');
+      const svg = document.getElementById('territorySvg');
       banner.style.display = 'flex';
       text.textContent = 'PINNING JOB SITE: Click anywhere on the regional map below.';
+      if (svg) svg.classList.add('pinning-mode');
       document.getElementById('territorySvg').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
     function cancelMapPinMode() {
       mapPinTarget = null;
+      const svg = document.getElementById('territorySvg');
+      if (svg) svg.classList.remove('pinning-mode');
       document.getElementById('pinModeBanner').style.display = 'none';
     }
 
@@ -1585,56 +1813,115 @@
         card.classList.remove('map-fullscreen');
         btn.innerHTML = '⛶ Full Screen';
         document.body.style.overflow = '';
+        resetTerritoryMapZoom();
       }
     }
 
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        const card = document.getElementById('territoryMapCard');
-        if (card && card.classList.contains('map-fullscreen')) {
-          toggleMapFullscreen(false);
+    function clampMapPan() {
+      const maxPanX = 560 * (mapView.scale - 1) * 0.65;
+      const maxPanY = 440 * (mapView.scale - 1) * 0.65;
+      mapView.panX = Math.max(-maxPanX, Math.min(maxPanX, mapView.panX));
+      mapView.panY = Math.max(-maxPanY, Math.min(maxPanY, mapView.panY));
+    }
+
+    function updateMapZoomUI() {
+      const label = document.getElementById('mapZoomLevelLabel');
+      if (label) {
+        label.textContent = `${Math.round(mapView.scale * 100)}%`;
+      }
+      const viewport = document.getElementById('mapViewportGroup');
+      if (viewport) {
+        viewport.setAttribute('transform', `translate(${mapView.panX.toFixed(1)}, ${mapView.panY.toFixed(1)}) scale(${mapView.scale.toFixed(3)})`);
+      }
+    }
+
+    function zoomTerritoryMap(delta, anchorSvgX = 280, anchorSvgY = 220) {
+      const oldScale = mapView.scale;
+      const newScale = Math.max(1, Math.min(5, Number((oldScale + delta).toFixed(2))));
+      if (newScale === oldScale) return;
+
+      if (newScale === 1) {
+        mapView.scale = 1;
+        mapView.panX = 0;
+        mapView.panY = 0;
+      } else {
+        const ratio = newScale / oldScale;
+        mapView.panX = anchorSvgX - (anchorSvgX - mapView.panX) * ratio;
+        mapView.panY = anchorSvgY - (anchorSvgY - mapView.panY) * ratio;
+        mapView.scale = newScale;
+        clampMapPan();
+      }
+      updateMapZoomUI();
+    }
+
+    function resetTerritoryMapZoom() {
+      mapView.scale = 1;
+      mapView.panX = 0;
+      mapView.panY = 0;
+      updateMapZoomUI();
+    }
+
+    function setupMapInteractions() {
+      const svg = document.getElementById('territorySvg');
+      if (!svg || svg.dataset.bound === '1') return;
+      svg.dataset.bound = '1';
+
+      svg.addEventListener('wheel', (evt) => {
+        evt.preventDefault();
+        const rect = svg.getBoundingClientRect();
+        const anchorX = ((evt.clientX - rect.left) / rect.width) * 560;
+        const anchorY = ((evt.clientY - rect.top) / rect.height) * 440;
+        const step = evt.deltaY < 0 ? 0.3 : -0.3;
+        zoomTerritoryMap(step, anchorX, anchorY);
+      }, { passive: false });
+
+      svg.addEventListener('mousedown', (evt) => {
+        if (evt.button !== 0) return;
+        mapView.isDragging = true;
+        mapView.dragMoved = false;
+        mapView.startClientX = evt.clientX;
+        mapView.startClientY = evt.clientY;
+        mapView.startPanX = mapView.panX;
+        mapView.startPanY = mapView.panY;
+      });
+
+      window.addEventListener('mousemove', (evt) => {
+        if (!mapView.isDragging) return;
+        const rect = svg.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const dxClient = evt.clientX - mapView.startClientX;
+        const dyClient = evt.clientY - mapView.startClientY;
+        if (Math.hypot(dxClient, dyClient) > 4) {
+          mapView.dragMoved = true;
         }
-      }
-    });
-
-    function latLonToSvg(lat, lon) {
-      const normX = (lon - MAP_BOUNDS.minLon) / (MAP_BOUNDS.maxLon - MAP_BOUNDS.minLon);
-      const normY = (MAP_BOUNDS.maxLat - lat) / (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat);
-      return {
-        px: Math.max(35, Math.min(525, 35 + normX * 490)),
-        py: Math.max(25, Math.min(405, 25 + normY * 380))
-      };
-    }
-
-    function svgToLatLon(px, py) {
-      const normX = Math.max(0, Math.min(1, (px - 35) / 490));
-      const normY = Math.max(0, Math.min(1, (py - 25) / 380));
-      const lon = Number((MAP_BOUNDS.minLon + normX * (MAP_BOUNDS.maxLon - MAP_BOUNDS.minLon)).toFixed(2));
-      const lat = Number((MAP_BOUNDS.maxLat - normY * (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat)).toFixed(2));
-      return { lat, lon };
-    }
-
-    function findNearestCity(lat, lon) {
-      let best = ZONE_PRESETS[0];
-      let bestDist = Infinity;
-      ZONE_PRESETS.forEach(z => {
-        const d = Math.hypot(z.lat - lat, z.lon - lon);
-        if (d < bestDist) {
-          bestDist = d;
-          best = z;
+        if (mapView.scale > 1 && mapView.dragMoved) {
+          mapView.panX = mapView.startPanX + (dxClient / rect.width) * 560;
+          mapView.panY = mapView.startPanY + (dyClient / rect.height) * 440;
+          clampMapPan();
+          updateMapZoomUI();
         }
       });
-      return best;
-    }
 
+      window.addEventListener('mouseup', () => {
+        mapView.isDragging = false;
+      });
+    }
     function handleMapClick(evt) {
+      if (mapView.dragMoved) {
+        mapView.dragMoved = false;
+        return;
+      }
       if (!mapPinTarget) return;
       const svg = document.getElementById('territorySvg');
       const rect = svg.getBoundingClientRect();
       const scaleX = 560 / rect.width;
       const scaleY = 440 / rect.height;
-      const clickX = (evt.clientX - rect.left) * scaleX;
-      const clickY = (evt.clientY - rect.top) * scaleY;
+      const rawClickX = (evt.clientX - rect.left) * scaleX;
+      const rawClickY = (evt.clientY - rect.top) * scaleY;
+
+      // Invert zoom & pan transform to map back to base SVG coordinates
+      const clickX = (rawClickX - mapView.panX) / mapView.scale;
+      const clickY = (rawClickY - mapView.panY) / mapView.scale;
 
       const { lat, lon } = svgToLatLon(clickX, clickY);
       const nearest = findNearestCity(lat, lon);
@@ -1645,215 +1932,24 @@
       cancelMapPinMode();
     }
 
-    /* --------------------------------------------------------------------------
-       FIXED TEAM SHIFT TOGGLES & ADD/REMOVE JOBS
-       -------------------------------------------------------------------------- */
-    function toggleTechShiftDay(techId, dayIndex) {
-      const tech = appState.technicians.find(t => t.id === techId);
-      if (!tech) return;
-
-      if (tech.availableDays.includes(dayIndex)) {
-        tech.availableDays = tech.availableDays.filter(d => d !== dayIndex);
-      } else {
-        tech.availableDays = [...tech.availableDays, dayIndex].sort((a, b) => a - b);
+    window.addEventListener('keydown', (evt) => {
+      if (evt.key === 'Escape') {
+        const card = document.getElementById('territoryMapCard');
+        if (card && card.classList.contains('map-fullscreen')) {
+          toggleMapFullscreen(false);
+        }
+        if (mapPinTarget) {
+          cancelMapPinMode();
+        }
       }
-
-      runAutoSchedule(false);
-      showToast(`Updated ${tech.name}'s shift availability.`);
-    }
-
-    function handleAddJob(e) {
-      e.preventDefault();
-      const requestNumber = document.getElementById('jobRequestNum').value.trim();
-      const title = document.getElementById('jobTitle').value.trim();
-      const workDays = Number(document.getElementById('jobWorkDays').value) || 1;
-      const travelOutDays = Number(document.getElementById('jobTravelOutDays').value) || 0;
-      const returnTravelDays = Number(document.getElementById('jobReturnDays').value) || 0;
-      const totalDays = workDays + travelOutDays + returnTravelDays;
-      const techsNeeded = Number(document.getElementById('jobTechsNeeded').value) || 1;
-      const billingType = document.getElementById('jobBillingType').value || 'Customer Pay';
-      const priority = document.getElementById('jobPriority').value || '3';
-      const rawStartDay = document.getElementById('jobStartDay').value;
-      const preferredStartDay = rawStartDay === 'auto' ? null : Number(rawStartDay);
-      const rawAddress = document.getElementById('jobLocLabel').value.trim();
-
-      if (!title || !rawAddress) return;
-
-      const resolved = resolveAddressCoordinates(rawAddress);
-
-      appState.jobs.push({
-        id: 'job_' + Date.now(),
-        requestNumber,
-        title,
-        locationLabel: resolved.fullLabel,
-        shortLocation: resolved.shortLabel,
-        x: resolved.lat,
-        y: resolved.lon,
-        workDays,
-        travelOutDays,
-        returnTravelDays,
-        days: totalDays,
-        techsNeeded,
-        billingType,
-        priority,
-        preferredStartDay,
-        assignedTechIds: [],
-        skill: 'Any'
-      });
-
-      document.getElementById('jobRequestNum').value = '';
-      document.getElementById('jobTitle').value = '';
-      document.getElementById('jobLocLabel').value = '';
-      document.getElementById('jobStartDay').value = 'auto';
-
-      runAutoSchedule(false);
-      const reqLabel = requestNumber ? `[${requestNumber}] ` : '';
-      const startLabel = preferredStartDay !== null ? ` • Starts ${getFormattedWeekDates()[preferredStartDay]}` : '';
-      showToast(`Added ${reqLabel}"${title}" (${billingType} • ${workDays}d work, ${travelOutDays}d out, ${returnTravelDays}d return${startLabel}).`);
-    }
-
-    function getJobDayBreakdown(job) {
-      const workDays = Number(job.workDays !== undefined ? job.workDays : (job.days || 1));
-      const travelOutDays = Number(job.travelOutDays || 0);
-      const returnTravelDays = Number(job.returnTravelDays || 0);
-      const totalDays = workDays + travelOutDays + returnTravelDays;
-      return { workDays, travelOutDays, returnTravelDays, totalDays };
-    }
-
-    function getPhaseForOffset(job, dayOffset) {
-      const { workDays, travelOutDays, returnTravelDays } = getJobDayBreakdown(job);
-      if (dayOffset < travelOutDays) {
-        return {
-          type: 'travel_out',
-          shortTag: '✈️ Travel Out',
-          badgeText: `Travel Out ${dayOffset + 1}/${travelOutDays}`
-        };
-      }
-      if (dayOffset < travelOutDays + workDays) {
-        const wIdx = dayOffset - travelOutDays + 1;
-        return {
-          type: 'work',
-          shortTag: '🔧 Work',
-          badgeText: `Work ${wIdx}/${workDays}`
-        };
-      }
-      const rIdx = dayOffset - travelOutDays - workDays + 1;
-      return {
-        type: 'return_travel',
-        shortTag: '🏠 Return',
-        badgeText: `Return ${rIdx}/${returnTravelDays}`
-      };
-    }
-
-    function getPriorityMeta(priorityVal) {
-      const p = String(priorityVal || '3');
-      if (p === '1' || p === 'Critical') {
-        return { rank: 1, label: 'P1 Critical', badgeClass: 'badge-red' };
-      }
-      if (p === '2' || p === 'Urgent') {
-        return { rank: 2, label: 'P2 Urgent', badgeClass: 'badge-amber' };
-      }
-      if (p === '4' || p === 'Low') {
-        return { rank: 4, label: 'P4 Low', badgeClass: 'badge-slate' };
-      }
-      return { rank: 3, label: 'P3 Standard', badgeClass: 'badge-blue' };
-    }
-
-    function removeJob(id) {
-      appState.jobs = appState.jobs.filter(j => j.id !== id);
-      runAutoSchedule(false);
-      showToast('Job removed from queue.');
-    }
-
-    function updateJobDayField(id, field, newVal) {
-      const job = appState.jobs.find(j => j.id === id);
-      if (!job) return;
-      const bd = getJobDayBreakdown(job);
-      bd[field] = Math.max(0, Math.min(5, Number(newVal) || 0));
-      if (bd.workDays < 1) bd.workDays = 1;
-      job.workDays = bd.workDays;
-      job.travelOutDays = bd.travelOutDays;
-      job.returnTravelDays = bd.returnTravelDays;
-      job.days = bd.workDays + bd.travelOutDays + bd.returnTravelDays;
-      runAutoSchedule(false);
-      showToast(`Updated "${job.title}": ${job.workDays}d work, ${job.travelOutDays}d out, ${job.returnTravelDays}d return (${job.days}d total).`);
-    }
-
-    function updateJobBillingType(id, newType) {
-      const job = appState.jobs.find(j => j.id === id);
-      if (!job) return;
-      job.billingType = newType === 'Warranty' ? 'Warranty' : 'Customer Pay';
-      saveState();
-      renderAll();
-      showToast(`Updated "${job.title}" to ${job.billingType}.`);
-    }
-
-    function updateJobTechsNeeded(id, newCount) {
-      const job = appState.jobs.find(j => j.id === id);
-      if (!job) return;
-      const count = Math.max(1, Math.min(5, Number(newCount) || 1));
-      job.techsNeeded = count;
-      if (Array.isArray(job.assignedTechIds) && job.assignedTechIds.length > count) {
-        job.assignedTechIds = job.assignedTechIds.slice(0, count);
-      }
-      runAutoSchedule(false);
-      showToast(`Updated "${job.title}" to require ${count} technician${count > 1 ? 's' : ''}.`);
-    }
-
-    function updateJobAssignedTech(id, slotIndex, techId) {
-      const job = appState.jobs.find(j => j.id === id);
-      if (!job) return;
-      const needed = Math.max(1, Math.min(5, job.techsNeeded || 1));
-      if (!Array.isArray(job.assignedTechIds)) {
-        job.assignedTechIds = [];
-      }
-      while (job.assignedTechIds.length < needed) {
-        job.assignedTechIds.push('');
-      }
-      job.assignedTechIds[slotIndex] = techId || '';
-      // Clean trailing empty entries
-      while (job.assignedTechIds.length > 0 && !job.assignedTechIds[job.assignedTechIds.length - 1]) {
-        job.assignedTechIds.pop();
-      }
-      runAutoSchedule(false);
-      const tech = appState.technicians.find(t => t.id === techId);
-      const label = tech ? `${tech.name} (${tech.shortLocation || tech.locationLabel})` : 'Auto (Closest Available)';
-      showToast(`Updated "${job.title}" technician assignment to ${label}.`);
-    }
-
-    function updateJobStartDay(id, val) {
-      const job = appState.jobs.find(j => j.id === id);
-      if (!job) return;
-      job.preferredStartDay = (val === 'auto' || val === '' || val === null) ? null : Number(val);
-      runAutoSchedule(false);
-      const label = job.preferredStartDay !== null ? getFormattedWeekDates()[job.preferredStartDay] : 'Auto (Earliest Fit)';
-      showToast(`Updated "${job.title}" start date to ${label}.`);
-    }
-
-    function refreshStartDayOptions() {
-      const dayHeaders = getFormattedWeekDates();
-      const formSelect = document.getElementById('jobStartDay');
-      if (formSelect) {
-        const currentVal = formSelect.value;
-        formSelect.innerHTML = `
-          <option value="auto">Auto (Earliest Available Fit)</option>
-          ${dayHeaders.map((label, idx) => `<option value="${idx}">${escapeHtml(DAY_NAMES[idx])} (${escapeHtml(label)})</option>`).join('')}
-        `;
-        formSelect.value = currentVal || 'auto';
-      }
-    }
-
-    function updateRoadFactor() {
-      appState.roadFactor = Number(document.getElementById('roadFactorSelect').value) || 1.25;
-      runAutoSchedule(false);
-    }
+    });
 
     /* --------------------------------------------------------------------------
-       DISTANCE & EFFICIENCY SCHEDULING ENGINE (HAVERSINE MILES * ROAD FACTOR)
+       DISTANCE, TRAVEL MODE & DURATION HELPERS
        -------------------------------------------------------------------------- */
-    function calcRoadMiles(lat1, lon1, lat2, lon2) {
+    function haversineMiles(lat1, lon1, lat2, lon2) {
       const toRad = deg => (deg * Math.PI) / 180;
-      const R = 3958.8; // Earth radius in miles
+      const R = 3958.8;
       const dLat = toRad(lat2 - lat1);
       const dLon = toRad(lon2 - lon1);
       const a =
@@ -1861,245 +1957,381 @@
         Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
         Math.sin(dLon / 2) * Math.sin(dLon / 2);
       const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      const greatCircleMiles = R * c;
-      return Math.round(greatCircleMiles * (appState.roadFactor || 1.25));
+      return R * c;
     }
 
-    function formatDurationHours(hours) {
-      const totalMins = Math.round(hours * 60);
-      const h = Math.floor(totalMins / 60);
-      const m = totalMins % 60;
-      if (h === 0) return `${m}m`;
-      return m === 0 ? `${h}h` : `${h}h ${m}m`;
+    function calculateDispatchMiles(lat1, lon1, lat2, lon2) {
+      const straight = haversineMiles(lat1, lon1, lat2, lon2);
+      return Math.round(straight * (appState.roadFactor || 1.25));
     }
 
-    function evaluateTravelMode(roadMiles) {
-      // Average highway speed ~60 mph + 15 min buffer for fuel/traffic
-      const driveHours = roadMiles / 60 + (roadMiles > 40 ? 0.25 : 0);
+    function formatHours(hrs) {
+      const whole = Math.floor(hrs);
+      const mins = Math.round((hrs - whole) * 60);
+      if (mins === 0) return `${whole}h`;
+      return `${whole}h ${mins}m`;
+    }
 
-      // Door-to-door commercial flight model:
-      // 2.75h fixed overhead (home->airport, parking/TSA/boarding, deplane/rental car/site drive)
-      // + ~450 mph air speed (air miles ≈ roadMiles / roadFactor)
-      // + 0.75h regional connection penalty if > 550 road miles
-      const airMiles = roadMiles / (appState.roadFactor || 1.25);
-      const connectionPenalty = roadMiles > 550 ? 0.75 : 0;
-      const flyHours = 2.75 + (airMiles / 450) + connectionPenalty;
-
-      const recommendFly = roadMiles >= 180 && flyHours < driveHours;
-      const bestHours = recommendFly ? flyHours : driveHours;
-      const savedHours = Math.abs(driveHours - flyHours);
-
+    function evaluateTravelMode(miles) {
+      const driveHours = miles / 58;
+      // Door-to-door flight: ~2.6 hrs airport/security/transfer + 460 mph flight speed
+      const flyHours = 2.6 + miles / 460;
+      const isFlyFaster = miles > 260 && flyHours < driveHours;
       return {
-        mode: recommendFly ? 'Fly' : 'Drive',
-        icon: recommendFly ? '✈️' : '🚗',
+        mode: isFlyFaster ? 'Fly' : 'Drive',
+        icon: isFlyFaster ? '✈️' : '🚗',
         driveHours,
         flyHours,
-        bestHours,
-        driveText: formatDurationHours(driveHours),
-        flyText: formatDurationHours(flyHours),
-        bestText: formatDurationHours(bestHours),
-        savedText: formatDurationHours(savedHours)
+        driveText: formatHours(driveHours),
+        flyText: formatHours(flyHours),
+        bestText: formatHours(isFlyFaster ? flyHours : driveHours)
       };
     }
 
+    function getPriorityMeta(prio) {
+      switch (String(prio)) {
+        case '1': return { label: 'P1 Critical', badgeClass: 'badge-red' };
+        case '2': return { label: 'P2 Urgent', badgeClass: 'badge-amber' };
+        case '4': return { label: 'P4 Flexible', badgeClass: 'badge-slate' };
+        default:  return { label: 'P3 Standard', badgeClass: 'badge-blue' };
+      }
+    }
+
+    function getJobDayBreakdown(job) {
+      const workDays = Math.max(1, Number(job.workDays || job.days || 1));
+      const travelOutDays = Math.max(0, Number(job.travelOutDays || 0));
+      const returnDays = Math.max(0, Number(job.returnDays || 0));
+      const totalDays = travelOutDays + workDays + returnDays;
+      return { workDays, travelOutDays, returnDays, totalDays };
+    }
+
+    function getPhaseForOffset(job, dayOffset) {
+      const { workDays, travelOutDays, returnDays } = getJobDayBreakdown(job);
+      if (dayOffset < travelOutDays) {
+        return {
+          type: 'travel_out',
+          badgeText: travelOutDays > 1 ? `Travel Out ${dayOffset + 1}/${travelOutDays}` : 'Travel Out'
+        };
+      }
+      const workIndex = dayOffset - travelOutDays;
+      if (workIndex < workDays) {
+        return {
+          type: 'work',
+          badgeText: `Work Day ${workIndex + 1}/${workDays}`
+        };
+      }
+      const returnIndex = workIndex - workDays;
+      return {
+        type: 'return_travel',
+        badgeText: returnDays > 1 ? `Return Travel ${returnIndex + 1}/${returnDays}` : 'Return Travel'
+      };
+    }
+
+    function getFormattedWeekDates() {
+      const baseIso = appState.currentWeekKey || getCurrentMondayIso();
+      const [y, m, d] = baseIso.split('-').map(Number);
+      const out = [];
+      for (let i = 0; i < 5; i++) {
+        const dt = new Date(y, m - 1, d + i);
+        out.push(`${dt.getMonth() + 1}/${dt.getDate()}`);
+      }
+      return out;
+    }
+
+    /* --------------------------------------------------------------------------
+       JOB & TECHNICIAN MUTATIONS
+       -------------------------------------------------------------------------- */
+    function updateRoadFactor() {
+      const val = parseFloat(document.getElementById('roadFactorSelect').value);
+      appState.roadFactor = isNaN(val) ? 1.25 : val;
+      runAutoSchedule(false);
+    }
+
+    function toggleTechDay(techId, dayIdx) {
+      const tech = appState.technicians.find(t => t.id === techId);
+      if (!tech) return;
+      const idx = tech.availableDays.indexOf(dayIdx);
+      if (idx >= 0) {
+        tech.availableDays.splice(idx, 1);
+      } else {
+        tech.availableDays.push(dayIdx);
+        tech.availableDays.sort((a, b) => a - b);
+      }
+      runAutoSchedule(false);
+    }
+
+    function handleAddJob(evt) {
+      evt.preventDefault();
+      const requestNumber = document.getElementById('jobRequestNum').value.trim();
+      const priority = document.getElementById('jobPriority').value;
+      const title = document.getElementById('jobTitle').value.trim();
+      const workDays = parseInt(document.getElementById('jobWorkDays').value, 10) || 1;
+      const travelOutDays = parseInt(document.getElementById('jobTravelOutDays').value, 10) || 0;
+      const returnDays = parseInt(document.getElementById('jobReturnDays').value, 10) || 0;
+      const techsNeeded = parseInt(document.getElementById('jobTechsNeeded').value, 10) || 1;
+      const billingType = document.getElementById('jobBillingType').value;
+      const startDayRaw = document.getElementById('jobStartDay').value;
+      const rawLoc = document.getElementById('jobLocLabel').value.trim();
+
+      if (!title || !rawLoc) return;
+
+      const totalDays = travelOutDays + workDays + returnDays;
+      if (totalDays > 5) {
+        showToast('Total job duration (Travel Out + Work + Return) cannot exceed 5 weekdays.');
+        return;
+      }
+
+      const resolved = resolveAddressCoordinates(rawLoc);
+      const newJob = {
+        id: `job_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        requestNumber,
+        priority,
+        title,
+        workDays,
+        travelOutDays,
+        returnDays,
+        days: totalDays,
+        techsNeeded,
+        assignedTechIds: Array(techsNeeded).fill('auto'),
+        billingType,
+        fixedStartDay: startDayRaw === 'auto' ? 'auto' : parseInt(startDayRaw, 10),
+        locationLabel: resolved.fullLabel,
+        shortLocation: resolved.shortLabel,
+        x: resolved.lat,
+        y: resolved.lon
+      };
+
+      appState.jobs.push(newJob);
+      document.getElementById('jobRequestNum').value = '';
+      document.getElementById('jobTitle').value = '';
+      document.getElementById('jobLocLabel').value = '';
+      runAutoSchedule(false);
+      showToast(`Added "${title}" (${totalDays}d, ${techsNeeded} tech${techsNeeded > 1 ? 's' : ''}) to dispatch queue.`);
+    }
+
+    function removeJob(jobId) {
+      appState.jobs = appState.jobs.filter(j => j.id !== jobId);
+      runAutoSchedule(false);
+    }
+
+    function updateJobTechsNeeded(jobId, newCountRaw) {
+      const job = appState.jobs.find(j => j.id === jobId);
+      if (!job) return;
+      const count = Math.max(1, Math.min(5, parseInt(newCountRaw, 10) || 1));
+      job.techsNeeded = count;
+      const existing = Array.isArray(job.assignedTechIds) ? job.assignedTechIds : [];
+      const updated = [];
+      for (let i = 0; i < count; i++) {
+        updated.push(existing[i] || 'auto');
+      }
+      job.assignedTechIds = updated;
+      runAutoSchedule(false);
+    }
+
+    function updateJobAssignedTech(jobId, slotIdx, techIdVal) {
+      const job = appState.jobs.find(j => j.id === jobId);
+      if (!job) return;
+      const count = Math.max(1, Number(job.techsNeeded || 1));
+      if (!Array.isArray(job.assignedTechIds)) {
+        job.assignedTechIds = Array(count).fill('auto');
+      }
+      while (job.assignedTechIds.length < count) {
+        job.assignedTechIds.push('auto');
+      }
+      job.assignedTechIds[slotIdx] = techIdVal || 'auto';
+      runAutoSchedule(false);
+    }
+
+    function updateJobStartDay(jobId, startVal) {
+      const job = appState.jobs.find(j => j.id === jobId);
+      if (!job) return;
+      job.fixedStartDay = startVal === 'auto' ? 'auto' : parseInt(startVal, 10);
+      runAutoSchedule(false);
+    }
+
+    /* --------------------------------------------------------------------------
+       PROXIMITY & CHAINED TRAVEL AUTO-SCHEDULER
+       -------------------------------------------------------------------------- */
     function runAutoSchedule(notify = false) {
-      const techs = appState.technicians;
-      const jobs = [...appState.jobs];
-
-      // Normalize total days for each job from workDays + travelOutDays + returnTravelDays
-      // Sort jobs: Manually pinned tech/start-day jobs first, then Highest Urgency/Priority rank (P1 -> P4), then highest total crew-days
-      jobs.sort((a, b) => {
-        const pinnedTechA = Array.isArray(a.assignedTechIds) && a.assignedTechIds.some(Boolean) ? 0 : 1;
-        const pinnedTechB = Array.isArray(b.assignedTechIds) && b.assignedTechIds.some(Boolean) ? 0 : 1;
-        if (pinnedTechA !== pinnedTechB) return pinnedTechA - pinnedTechB;
-        const fixedA = (a.preferredStartDay !== null && a.preferredStartDay !== undefined) ? 0 : 1;
-        const fixedB = (b.preferredStartDay !== null && b.preferredStartDay !== undefined) ? 0 : 1;
-        if (fixedA !== fixedB) return fixedA - fixedB;
-        const prioA = getPriorityMeta(a.priority).rank;
-        const prioB = getPriorityMeta(b.priority).rank;
-        if (prioA !== prioB) return prioA - prioB;
-        const loadA = a.days * (a.techsNeeded || 1);
-        const loadB = b.days * (b.techsNeeded || 1);
-        if (loadB !== loadA) return loadB - loadA;
-        return b.days - a.days;
-      });
-
-      // Track each tech's occupancy per day (0..4) and location on each day
-      const techGrid = {};
-      techs.forEach(t => {
-        techGrid[t.id] = [null, null, null, null, null];
-      });
-
-      const scheduled = [];
+      const schedule = [];
       const unscheduled = [];
 
-      jobs.forEach(job => {
-        const requiredCount = Math.max(1, Math.min(techs.length, job.techsNeeded || 1));
-        const manualTechIds = Array.isArray(job.assignedTechIds)
-          ? [...new Set(job.assignedTechIds.filter(Boolean))].slice(0, requiredCount)
-          : [];
-        const hasFixedStart = job.preferredStartDay !== null && job.preferredStartDay !== undefined && !Number.isNaN(Number(job.preferredStartDay));
-        const fixedStart = hasFixedStart ? Number(job.preferredStartDay) : null;
-        let bestWindow = null;
-
-        // Evaluate candidate start windows (either pinned to preferredStartDay or any [0 .. 5 - job.days])
-        const minStart = hasFixedStart ? fixedStart : 0;
-        const maxStart = hasFixedStart ? fixedStart : (5 - job.days);
-
-        for (let startDay = minStart; startDay <= maxStart; startDay++) {
-          if (startDay < 0 || startDay + job.days > 5) continue;
-          const candidates = [];
-
-          techs.forEach(tech => {
-            let blockAvailable = true;
-            for (let d = startDay; d < startDay + job.days; d++) {
-              if (!tech.availableDays.includes(d) || techGrid[tech.id][d] !== null) {
-                blockAvailable = false;
-                break;
-              }
-            }
-
-            if (blockAvailable) {
-              let originX = tech.x;
-              let originY = tech.y;
-              let originLabel = `Home Base (${tech.locationLabel})`;
-              let isChainedFromPriorJob = false;
-              let priorJobTitle = '';
-              let priorJobHadReturnTravel = false;
-
-              if (startDay > 0 && techGrid[tech.id][startDay - 1] !== null) {
-                const prevAssignment = techGrid[tech.id][startDay - 1];
-                originX = prevAssignment.job.x;
-                originY = prevAssignment.job.y;
-                originLabel = `Prior Job: ${prevAssignment.job.title} (${prevAssignment.job.shortLocation || prevAssignment.job.locationLabel})`;
-                isChainedFromPriorJob = true;
-                priorJobTitle = prevAssignment.job.title;
-                priorJobHadReturnTravel = (prevAssignment.job.returnTravelDays || 0) > 0;
-              }
-
-              const dispatchMiles = calcRoadMiles(originX, originY, job.x, job.y);
-              const homeMiles = calcRoadMiles(tech.x, tech.y, job.x, job.y);
-              const travelEval = evaluateTravelMode(dispatchMiles);
-              const homeTravelEval = evaluateTravelMode(homeMiles);
-
-              candidates.push({
-                tech,
-                startDay,
-                endDay: startDay + job.days - 1,
-                dispatchMiles,
-                homeMiles,
-                travelEval,
-                homeTravelEval,
-                originLabel,
-                originX,
-                originY,
-                isChainedFromPriorJob,
-                priorJobTitle,
-                priorJobHadReturnTravel
-              });
-            }
-          });
-
-          // Ensure all manually pinned technicians are available in this window
-          const pinnedCandidates = manualTechIds
-            .map(tid => candidates.find(c => c.tech.id === tid))
-            .filter(Boolean);
-
-          if (pinnedCandidates.length === manualTechIds.length && candidates.length >= requiredCount) {
-            // Fill any remaining crew slots with the closest available unpinned technicians
-            const remainingCandidates = candidates
-              .filter(c => !manualTechIds.includes(c.tech.id))
-              .sort((a, b) => a.travelEval.bestHours - b.travelEval.bestHours);
-            const selectedGroup = [
-              ...pinnedCandidates,
-              ...remainingCandidates.slice(0, requiredCount - pinnedCandidates.length)
-            ];
-            const totalHours = selectedGroup.reduce((sum, c) => sum + c.travelEval.bestHours, 0);
-            const windowScore = totalHours + startDay * 0.25 * requiredCount;
-
-            if (!bestWindow || windowScore < bestWindow.windowScore) {
-              bestWindow = {
-                startDay,
-                selectedGroup,
-                windowScore
-              };
-            }
-          }
-        }
-
-        if (bestWindow) {
-          bestWindow.selectedGroup.forEach((opt, idx) => {
-            const assignment = {
-              jobId: job.id,
-              techId: opt.tech.id,
-              isManualTech: manualTechIds.includes(opt.tech.id),
-              crewIndex: idx + 1,
-              crewTotal: requiredCount,
-              startDay: opt.startDay,
-              endDay: opt.endDay,
-              daysCount: job.days,
-              dispatchMiles: opt.dispatchMiles,
-              homeMiles: opt.homeMiles,
-              travelEval: opt.travelEval,
-              homeTravelEval: opt.homeTravelEval,
-              originLabel: opt.originLabel,
-              originX: opt.originX,
-              originY: opt.originY,
-              isChainedFromPriorJob: opt.isChainedFromPriorJob,
-              priorJobTitle: opt.priorJobTitle,
-              priorJobHadReturnTravel: opt.priorJobHadReturnTravel
-            };
-
-            for (let d = opt.startDay; d <= opt.endDay; d++) {
-              techGrid[opt.tech.id][d] = {
-                job,
-                dayIndexInJob: d - opt.startDay + 1,
-                totalJobDays: job.days,
-                dispatchMiles: opt.dispatchMiles,
-                originLabel: opt.originLabel
-              };
-            }
-
-            scheduled.push(assignment);
-          });
-        } else {
-          const bd = getJobDayBreakdown(job);
-          const dayHeaders = getFormattedWeekDates();
-          const manualTechNames = manualTechIds
-            .map(tid => appState.technicians.find(t => t.id === tid)?.name)
-            .filter(Boolean);
-          let reason = '';
-          if (bd.totalDays > 5) {
-            reason = `Total allocated days (${bd.totalDays}d: ${bd.workDays}d work + ${bd.travelOutDays}d out + ${bd.returnTravelDays}d return) exceeds the 5-day Mon–Fri workweek`;
-          } else if (manualTechNames.length > 0 && hasFixedStart) {
-            reason = `Assigned tech${manualTechNames.length > 1 ? 's' : ''} (${manualTechNames.join(', ')}) unavailable for ${bd.totalDays} day${bd.totalDays > 1 ? 's' : ''} starting ${dayHeaders[fixedStart]}`;
-          } else if (manualTechNames.length > 0) {
-            reason = `Assigned tech${manualTechNames.length > 1 ? 's' : ''} (${manualTechNames.join(', ')}) do not have ${bd.totalDays} consecutive open shift day${bd.totalDays > 1 ? 's' : ''}`;
-          } else if (hasFixedStart && fixedStart + bd.totalDays > 5) {
-            reason = `Starting on ${dayHeaders[fixedStart]} with ${bd.totalDays} total day${bd.totalDays > 1 ? 's' : ''} extends past Friday`;
-          } else if (hasFixedStart) {
-            reason = `Fewer than ${requiredCount} technician${requiredCount > 1 ? 's' : ''} available for ${bd.totalDays} day${bd.totalDays > 1 ? 's' : ''} starting ${dayHeaders[fixedStart]}`;
-          } else {
-            reason = `Fewer than ${requiredCount} technician${requiredCount > 1 ? 's' : ''} have ${bd.totalDays} consecutive open day${bd.totalDays > 1 ? 's' : ''}`;
-          }
-          unscheduled.push({ job, reason });
-        }
+      // Track occupied days per technician: Map<techId, Set<day>>
+      const techBusyDays = {};
+      appState.technicians.forEach(t => {
+        techBusyDays[t.id] = new Set();
       });
 
-      appState.schedule = scheduled;
+      // Sort jobs: pinned start dates first, then priority (1->4), then multi-day/crew size
+      const sortedJobs = [...appState.jobs].sort((a, b) => {
+        const aPinned = a.fixedStartDay !== undefined && a.fixedStartDay !== 'auto' ? 0 : 1;
+        const bPinned = b.fixedStartDay !== undefined && b.fixedStartDay !== 'auto' ? 0 : 1;
+        if (aPinned !== bPinned) return aPinned - bPinned;
+        const pDiff = Number(a.priority || 3) - Number(b.priority || 3);
+        if (pDiff !== 0) return pDiff;
+        const dDiff = getJobDayBreakdown(b).totalDays - getJobDayBreakdown(a).totalDays;
+        if (dDiff !== 0) return dDiff;
+        return (b.techsNeeded || 1) - (a.techsNeeded || 1);
+      });
+
+      sortedJobs.forEach(job => {
+        const bd = getJobDayBreakdown(job);
+        const totalDays = bd.totalDays;
+        const techsNeeded = Math.max(1, Math.min(appState.technicians.length, Number(job.techsNeeded || 1)));
+        const pinnedStart = (job.fixedStartDay !== undefined && job.fixedStartDay !== 'auto')
+          ? Number(job.fixedStartDay)
+          : null;
+
+        if (totalDays > 5) {
+          unscheduled.push({ job, reason: `Requires ${totalDays} days, exceeding Mon–Fri (5-day) calendar.` });
+          return;
+        }
+
+        if (pinnedStart !== null && pinnedStart + totalDays > 5) {
+          unscheduled.push({ job, reason: `Pinned start on ${DAY_NAMES[pinnedStart]} (${totalDays}d) runs past Friday.` });
+          return;
+        }
+
+        const candidateStartDays = pinnedStart !== null
+          ? [pinnedStart]
+          : Array.from({ length: 5 - totalDays + 1 }, (_, i) => i);
+
+        const assignedSlots = Array.isArray(job.assignedTechIds) ? job.assignedTechIds : [];
+        const pinnedTechIds = assignedSlots.filter(id => id && id !== 'auto');
+
+        let bestWindow = null;
+
+        for (const startDay of candidateStartDays) {
+          const endDay = startDay + totalDays - 1;
+
+          // Helper to check if a tech is completely free & on-shift across [startDay..endDay]
+          const isTechAvailableForWindow = (tech) => {
+            for (let d = startDay; d <= endDay; d++) {
+              if (!tech.availableDays.includes(d)) return false;
+              if (techBusyDays[tech.id].has(d)) return false;
+            }
+            return true;
+          };
+
+          // Compute travel origin for this tech (chained from adjacent prior job if applicable)
+          const evaluateTechForWindow = (tech) => {
+            const priorAssignments = schedule
+              .filter(s => s.techId === tech.id && s.endDay < startDay)
+              .sort((a, b) => b.endDay - a.endDay);
+            const lastAssignment = priorAssignments[0] || null;
+            const lastJob = lastAssignment ? appState.jobs.find(j => j.id === lastAssignment.jobId) : null;
+            const lastBd = lastJob ? getJobDayBreakdown(lastJob) : null;
+
+            const homeMiles = calculateDispatchMiles(tech.x, tech.y, job.x, job.y);
+            const isAdjacent = lastAssignment && (lastAssignment.endDay === startDay - 1);
+            const canChainFromPrior = Boolean(
+              isAdjacent && lastJob && (bd.travelOutDays > 0 || (lastBd && lastBd.returnDays > 0) || homeMiles > 120)
+            );
+
+            const originX = canChainFromPrior ? lastJob.x : tech.x;
+            const originY = canChainFromPrior ? lastJob.y : tech.y;
+            const originLabel = canChainFromPrior ? lastJob.shortLocation : tech.locationLabel;
+            const dispatchMiles = calculateDispatchMiles(originX, originY, job.x, job.y);
+
+            return {
+              tech,
+              dispatchMiles,
+              homeMiles,
+              originX,
+              originY,
+              originLabel,
+              isChainedFromPriorJob: canChainFromPrior,
+              priorJobHadReturnTravel: Boolean(canChainFromPrior && lastBd && lastBd.returnDays > 0),
+              travelEval: evaluateTravelMode(dispatchMiles)
+            };
+          };
+
+          // Verify pinned techs first
+          let pinnedFailed = false;
+          const chosenCandidates = [];
+          const usedTechIds = new Set();
+
+          for (const pId of pinnedTechIds) {
+            const pTech = appState.technicians.find(t => t.id === pId);
+            if (!pTech || usedTechIds.has(pTech.id) || !isTechAvailableForWindow(pTech)) {
+              pinnedFailed = true;
+              break;
+            }
+            usedTechIds.add(pTech.id);
+            chosenCandidates.push(evaluateTechForWindow(pTech));
+          }
+          if (pinnedFailed) continue;
+
+          // Fill remaining crew slots with closest available technicians
+          const remainingNeeded = techsNeeded - chosenCandidates.length;
+          if (remainingNeeded > 0) {
+            const openPool = appState.technicians
+              .filter(t => !usedTechIds.has(t.id) && isTechAvailableForWindow(t))
+              .map(t => evaluateTechForWindow(t))
+              .sort((a, b) => a.dispatchMiles - b.dispatchMiles);
+
+            if (openPool.length < remainingNeeded) continue;
+            chosenCandidates.push(...openPool.slice(0, remainingNeeded));
+          }
+
+          const totalWindowMiles = chosenCandidates.reduce((sum, c) => sum + c.dispatchMiles, 0);
+          // Prefer earliest start day, breaking ties by lowest total travel mileage
+          const windowScore = startDay * 10000 + totalWindowMiles;
+
+          if (!bestWindow || windowScore < bestWindow.score) {
+            bestWindow = {
+              startDay,
+              endDay,
+              candidates: chosenCandidates,
+              score: windowScore
+            };
+          }
+        }
+
+        if (!bestWindow) {
+          const reason = pinnedStart !== null
+            ? `Needed ${techsNeeded} tech${techsNeeded > 1 ? 's' : ''} starting ${DAY_NAMES[pinnedStart]} (${totalDays}d), but crew was booked or on PTO.`
+            : `No contiguous ${totalDays}-day window with ${techsNeeded} available tech${techsNeeded > 1 ? 's' : ''} (check PTO or crew pins).`;
+          unscheduled.push({ job, reason });
+          return;
+        }
+
+        bestWindow.candidates.forEach((cand, idx) => {
+          for (let d = bestWindow.startDay; d <= bestWindow.endDay; d++) {
+            techBusyDays[cand.tech.id].add(d);
+          }
+          schedule.push({
+            jobId: job.id,
+            techId: cand.tech.id,
+            startDay: bestWindow.startDay,
+            endDay: bestWindow.endDay,
+            daysCount: totalDays,
+            crewIndex: idx + 1,
+            crewTotal: techsNeeded,
+            dispatchMiles: cand.dispatchMiles,
+            homeMiles: cand.homeMiles,
+            originX: cand.originX,
+            originY: cand.originY,
+            originLabel: cand.originLabel,
+            isChainedFromPriorJob: cand.isChainedFromPriorJob,
+            priorJobHadReturnTravel: cand.priorJobHadReturnTravel,
+            travelEval: cand.travelEval
+          });
+        });
+      });
+
+      appState.schedule = schedule;
       appState.unscheduled = unscheduled;
 
-      saveState();
       renderAll();
-
+      saveState(false);
       if (notify) {
-        const scheduledJobIds = new Set(scheduled.map(s => s.jobId));
-        showToast(`Schedule optimized: ${scheduledJobIds.size} of ${jobs.length} jobs assigned.`);
+        showToast(`Schedule optimized: ${new Set(schedule.map(s => s.jobId)).size}/${appState.jobs.length} jobs booked.`);
       }
     }
 
     /* --------------------------------------------------------------------------
-       RENDERING FUNCTIONS
+       UI RENDERING
        -------------------------------------------------------------------------- */
     function renderAll() {
       refreshStartDayOptions();
@@ -2109,253 +2341,235 @@
       renderWeeklyCalendar();
       renderTerritoryMap();
       renderDayByDayBreakdown();
+      renderSavedWeeksDropdown();
+    }
+
+    function refreshStartDayOptions() {
+      const sel = document.getElementById('jobStartDay');
+      if (!sel) return;
+      const curVal = sel.value || 'auto';
+      const dates = getFormattedWeekDates();
+      let html = `<option value="auto">Auto (Earliest Available Fit)</option>`;
+      for (let d = 0; d < 5; d++) {
+        html += `<option value="${d}">${DAY_NAMES[d]} (${DAY_SHORT[d]} ${dates[d]})</option>`;
+      }
+      sel.innerHTML = html;
+      sel.value = curVal;
+    }
+
+    function renderKPIs() {
+      const scheduledJobIds = new Set(appState.schedule.map(s => s.jobId));
+      const totalBookedTechDays = appState.schedule.reduce((sum, s) => sum + s.daysCount, 0);
+      const totalAvailableTechDays = appState.technicians.reduce((sum, t) => sum + t.availableDays.length, 0);
+      const totalMiles = appState.schedule.reduce((sum, s) => sum + s.dispatchMiles, 0);
+      const flyCount = appState.schedule.filter(s => (s.travelEval || evaluateTravelMode(s.dispatchMiles)).mode === 'Fly').length;
+      const driveCount = appState.schedule.length - flyCount;
+      const avgMiles = appState.schedule.length > 0 ? Math.round(totalMiles / appState.schedule.length) : 0;
+      const utilPct = totalAvailableTechDays > 0 ? Math.round((totalBookedTechDays / totalAvailableTechDays) * 100) : 0;
+
+      document.getElementById('kpiScheduledJobs').textContent = `${scheduledJobIds.size} / ${appState.jobs.length}`;
+      document.getElementById('kpiJobDaysSub').textContent = `${totalBookedTechDays} total tech-days booked`;
+      document.getElementById('kpiTotalMiles').textContent = `${totalMiles.toLocaleString()} mi`;
+      document.getElementById('kpiAvgMilesSub').textContent = `Avg ${avgMiles} mi • ${flyCount} Fly / ${driveCount} Drive`;
+      document.getElementById('kpiUtilization').textContent = `${utilPct}%`;
+      document.getElementById('kpiUtilSub').textContent = `${totalBookedTechDays} of ${totalAvailableTechDays} available tech-days`;
     }
 
     function renderTechList() {
-      const list = document.getElementById('techList');
-      document.getElementById('techCountBadge').textContent = `${appState.technicians.length} Fixed Techs`;
+      const container = document.getElementById('techList');
+      document.getElementById('techCountBadge').textContent = `${appState.technicians.length} Techs`;
 
-      list.innerHTML = appState.technicians.map(t => {
-        const dayToggles = DAY_SHORT.map((label, dayIdx) => {
-          const checked = t.availableDays.includes(dayIdx) ? 'checked' : '';
-          return `<label class="day-chip" style="padding:2px 6px; font-size:0.71rem;"><input type="checkbox" ${checked} onchange="toggleTechShiftDay('${t.id}', ${dayIdx})" /> ${label}</label>`;
+      container.innerHTML = appState.technicians.map(tech => {
+        const dayChecks = DAY_SHORT.map((lbl, idx) => {
+          const checked = tech.availableDays.includes(idx) ? 'checked' : '';
+          return `
+            <label class="day-chip" title="Toggle ${DAY_NAMES[idx]} shift vs PTO">
+              <input type="checkbox" ${checked} onchange="toggleTechDay('${tech.id}', ${idx})" />
+              ${lbl}
+            </label>
+          `;
         }).join('');
 
         return `
-          <div class="entity-item" style="flex-direction:column; gap:6px;">
-            <div style="display:flex; gap:9px; align-items:flex-start; width:100%;">
-              <span class="tech-swatch" style="background:${t.color};"></span>
-              <div style="flex:1;">
-                <div style="font-weight:700; font-size:0.86rem; display:flex; justify-content:space-between; align-items:center;">
-                  <span>${escapeHtml(t.name)}</span>
-                  <span style="font-size:0.74rem; color:var(--text-muted); font-weight:600;">📍 ${escapeHtml(t.locationLabel)}</span>
-                </div>
-                <div class="day-checkboxes" style="margin-top:6px;">
-                  ${dayToggles}
+          <div class="entity-item" style="flex-direction:column; gap:8px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; width:100%;">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span class="tech-swatch" style="background:${tech.color}; margin-top:0;"></span>
+                <div>
+                  <div style="font-weight:800; font-size:0.88rem;">${escapeHtml(tech.name)}</div>
+                  <div style="font-size:0.75rem; color:var(--text-muted);">📍 ${escapeHtml(tech.locationLabel)}</div>
                 </div>
               </div>
+              <span class="badge badge-slate">${tech.availableDays.length}/5 Days</span>
             </div>
+            <div class="day-checkboxes">${dayChecks}</div>
           </div>
         `;
       }).join('');
     }
 
     function renderJobList() {
-      const list = document.getElementById('jobList');
+      const container = document.getElementById('jobList');
       document.getElementById('jobCountBadge').textContent = `${appState.jobs.length} Job${appState.jobs.length === 1 ? '' : 's'}`;
 
       if (appState.jobs.length === 0) {
-        list.innerHTML = `<div style="font-size:0.8rem; color:var(--text-light); text-align:center; padding:12px;">No jobs in queue. Add a job above.</div>`;
+        container.innerHTML = `
+          <div style="padding:18px; text-align:center; border:1px dashed var(--border-strong); border-radius:8px; color:var(--text-muted); font-size:0.8rem;">
+            No service jobs queued for this week yet.<br/>Fill out the form above or click <strong>Copy Prev Week</strong>.
+          </div>
+        `;
         return;
       }
 
-      list.innerHTML = appState.jobs.map(j => {
-        const jobAssignments = appState.schedule.filter(s => s.jobId === j.id);
-        const needed = j.techsNeeded || 1;
-        const prioMeta = getPriorityMeta(j.priority);
-        const bd = getJobDayBreakdown(j);
-        const billingType = j.billingType === 'Warranty' ? 'Warranty' : 'Customer Pay';
-        const dayHeaders = getFormattedWeekDates();
-        const prefStart = (j.preferredStartDay !== null && j.preferredStartDay !== undefined) ? Number(j.preferredStartDay) : 'auto';
-        const manualTechIds = Array.isArray(j.assignedTechIds) ? j.assignedTechIds : [];
-        const techSelectorsHtml = Array.from({ length: needed }, (_, slotIdx) => {
-          const selectedTechId = manualTechIds[slotIdx] || '';
-          const slotLabel = needed > 1 ? `Tech ${slotIdx + 1}: ` : 'Tech: ';
-          return `
-            <select onchange="updateJobAssignedTech('${j.id}', ${slotIdx}, this.value)" title="Manually assign technician or leave on Auto" style="width:auto; padding:2px 6px; font-size:0.71rem; font-weight:700; border-radius:6px; background:${selectedTechId ? '#dcfce7' : '#f1f5f9'}; color:${selectedTechId ? '#166534' : '#334155'}; border:1px solid ${selectedTechId ? '#86efac' : '#cbd5e1'}; cursor:pointer;">
-              <option value="" ${!selectedTechId ? 'selected' : ''}>${slotLabel}Auto</option>
-              ${appState.technicians.map(t => `<option value="${t.id}" ${selectedTechId === t.id ? 'selected' : ''}>${slotLabel}${escapeHtml(t.name)} (${escapeHtml((t.shortLocation || t.locationLabel).split(',')[0])})</option>`).join('')}
-            </select>
-          `;
+      const dates = getFormattedWeekDates();
+
+      container.innerHTML = appState.jobs.map((job, idx) => {
+        const bd = getJobDayBreakdown(job);
+        const prioMeta = getPriorityMeta(job.priority);
+        const assignedDispatches = appState.schedule.filter(s => s.jobId === job.id);
+        const isScheduled = assignedDispatches.length > 0;
+        const techsNeeded = Math.max(1, Number(job.techsNeeded || 1));
+        const assignedSlots = Array.isArray(job.assignedTechIds) ? job.assignedTechIds : [];
+
+        const techsNeededOptions = [1, 2, 3, 4, 5].map(n =>
+          `<option value="${n}" ${techsNeeded === n ? 'selected' : ''}>${n} Tech${n > 1 ? 's' : ''}</option>`
+        ).join('');
+
+        const startDayOptions = [
+          `<option value="auto" ${(job.fixedStartDay === undefined || job.fixedStartDay === 'auto') ? 'selected' : ''}>Start: Auto</option>`,
+          ...DAY_SHORT.map((dLbl, dIdx) =>
+            `<option value="${dIdx}" ${Number(job.fixedStartDay) === dIdx ? 'selected' : ''}>Start: ${dLbl} ${dates[dIdx]}</option>`
+          )
+        ].join('');
+
+        const techSelectorsHtml = Array.from({ length: techsNeeded }, (_, slotIdx) => {
+          const curAssigned = assignedSlots[slotIdx] || 'auto';
+          const slotLabel = techsNeeded > 1 ? `Tech ${slotIdx + 1}` : 'Tech';
+          const opts = [
+            `<option value="auto" ${curAssigned === 'auto' ? 'selected' : ''}>${slotLabel}: Auto</option>`,
+            ...appState.technicians.map(t =>
+              `<option value="${t.id}" ${curAssigned === t.id ? 'selected' : ''}>${slotLabel}: ${escapeHtml(t.name)} (${escapeHtml(t.shortLocation.split(',')[0])})</option>`
+            )
+          ].join('');
+          return `<select onchange="updateJobAssignedTech('${job.id}', ${slotIdx}, this.value)" style="padding:3px 6px; font-size:0.73rem; width:auto;">${opts}</select>`;
         }).join('');
-        const assignedBadges = jobAssignments.map(s => {
-          const t = appState.technicians.find(tech => tech.id === s.techId);
-          const travel = s.travelEval || evaluateTravelMode(s.dispatchMiles);
-          if (!t) return '';
-          const pinIcon = s.isManualTech ? '📌 ' : '';
-          return `<span class="badge badge-green">${pinIcon}→ ${escapeHtml(t.name)} (${dayHeaders[s.startDay]} • ${s.dispatchMiles} mi • ${travel.icon} ${travel.mode})</span>`;
-        }).join(' ');
+
+        const statusBadge = isScheduled
+          ? `<span class="badge badge-green">✓ ${assignedDispatches.map(s => {
+              const t = appState.technicians.find(x => x.id === s.techId);
+              return t ? t.name : '';
+            }).join(', ')} (${DAY_SHORT[assignedDispatches[0].startDay]})</span>`
+          : `<span class="badge badge-red">Unscheduled</span>`;
+
+        const durationSummary = [
+          bd.travelOutDays > 0 ? `${bd.travelOutDays}d Out` : '',
+          `${bd.workDays}d Work`,
+          bd.returnDays > 0 ? `${bd.returnDays}d Ret` : ''
+        ].filter(Boolean).join(' + ');
 
         return `
-          <div class="entity-item">
-            <div style="flex:1;">
-              <div style="font-weight:700; font-size:0.85rem; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                ${j.requestNumber ? `<span class="badge badge-slate">#${escapeHtml(j.requestNumber)}</span>` : ''}
-                <span>${escapeHtml(j.title)}</span>
-                <span class="badge ${prioMeta.badgeClass}">${prioMeta.label}</span>
-                <span class="badge badge-blue">Total: ${bd.totalDays}d</span>
+          <div class="entity-item" style="flex-direction:column; gap:7px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; width:100%; gap:8px;">
+              <div>
+                <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                  <span class="badge badge-slate">J${idx + 1}</span>
+                  ${job.requestNumber ? `<span class="badge badge-slate">#${escapeHtml(job.requestNumber)}</span>` : ''}
+                  <span class="badge ${prioMeta.badgeClass}">${prioMeta.label}</span>
+                  ${statusBadge}
+                </div>
+                <div style="font-weight:700; font-size:0.86rem; margin-top:4px;">${escapeHtml(job.title)}</div>
+                <div style="font-size:0.74rem; color:var(--text-muted);">📍 ${escapeHtml(job.locationLabel)} • <strong>${bd.totalDays}d</strong> (${durationSummary})</div>
               </div>
-              <div style="font-size:0.75rem; color:var(--text-muted); margin-top:5px; display:flex; flex-wrap:wrap; align-items:center; gap:5px;">
-                ${techSelectorsHtml}
-                <select onchange="updateJobStartDay('${j.id}', this.value)" title="Manual start date / day" style="width:auto; padding:2px 6px; font-size:0.71rem; font-weight:700; border-radius:6px; background:${prefStart !== 'auto' ? '#dbeafe' : '#f1f5f9'}; color:${prefStart !== 'auto' ? '#1e40af' : '#334155'}; border:1px solid ${prefStart !== 'auto' ? '#93c5fd' : '#cbd5e1'}; cursor:pointer;">
-                  <option value="auto" ${prefStart === 'auto' ? 'selected' : ''}>Start: Auto</option>
-                  ${dayHeaders.map((label, idx) => `<option value="${idx}" ${prefStart === idx ? 'selected' : ''}>Start: ${escapeHtml(label)}</option>`).join('')}
-                </select>
-                <select onchange="updateJobDayField('${j.id}', 'workDays', this.value)" title="Work days on site" style="width:auto; padding:2px 6px; font-size:0.71rem; font-weight:700; border-radius:6px; background:var(--success-soft); color:var(--success); border:1px solid #a7f3d0; cursor:pointer;">
-                  ${[1, 2, 3, 4, 5].map(d => `<option value="${d}" ${bd.workDays === d ? 'selected' : ''}>${d}d Work</option>`).join('')}
-                </select>
-                <select onchange="updateJobDayField('${j.id}', 'travelOutDays', this.value)" title="Outbound travel days" style="width:auto; padding:2px 6px; font-size:0.71rem; font-weight:700; border-radius:6px; background:var(--warning-soft); color:var(--warning); border:1px solid #fde68a; cursor:pointer;">
-                  ${[0, 1, 2].map(d => `<option value="${d}" ${bd.travelOutDays === d ? 'selected' : ''}>${d}d Out</option>`).join('')}
-                </select>
-                <select onchange="updateJobDayField('${j.id}', 'returnTravelDays', this.value)" title="Return travel days" style="width:auto; padding:2px 6px; font-size:0.71rem; font-weight:700; border-radius:6px; background:#f3e8ff; color:#7e22ce; border:1px solid #e9d5ff; cursor:pointer;">
-                  ${[0, 1, 2].map(d => `<option value="${d}" ${bd.returnTravelDays === d ? 'selected' : ''}>${d}d Return</option>`).join('')}
-                </select>
-                <select onchange="updateJobBillingType('${j.id}', this.value)" title="Billing / Coverage type" style="width:auto; padding:2px 6px; font-size:0.71rem; font-weight:700; border-radius:6px; background:${billingType === 'Warranty' ? '#fef3c7' : 'var(--primary-soft)'}; color:${billingType === 'Warranty' ? '#92400e' : 'var(--primary)'}; border:1px solid ${billingType === 'Warranty' ? '#fcd34d' : '#bfdbfe'}; cursor:pointer;">
-                  <option value="Customer Pay" ${billingType === 'Customer Pay' ? 'selected' : ''}>Customer Pay</option>
-                  <option value="Warranty" ${billingType === 'Warranty' ? 'selected' : ''}>Warranty</option>
-                </select>
-                <select onchange="updateJobTechsNeeded('${j.id}', this.value)" title="Number of technicians needed" style="width:auto; padding:2px 6px; font-size:0.71rem; font-weight:700; border-radius:6px; background:#e2e8f0; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">
-                  ${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${needed === n ? 'selected' : ''}>${n} Tech${n > 1 ? 's' : ''}</option>`).join('')}
-                </select>
-              </div>
-              <div style="margin-top:5px; display:flex; flex-wrap:wrap; gap:4px;">
-                ${jobAssignments.length > 0
-                  ? assignedBadges
-                  : `<span class="badge badge-amber">Unassigned</span>`
-                }
-              </div>
-              <div style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">
-                📍 <strong>${escapeHtml(j.locationLabel)}</strong>
-              </div>
+              <button type="button" class="btn-danger-ghost" onclick="removeJob('${job.id}')" title="Remove job">✕</button>
             </div>
-            <button class="btn-danger-ghost" onclick="removeJob('${j.id}')" title="Remove job">✕</button>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; width:100%; padding-top:4px; border-top:1px dashed var(--border);">
+              <select onchange="updateJobTechsNeeded('${job.id}', this.value)" style="padding:3px 6px; font-size:0.73rem; width:auto;" title="Modify technicians needed">
+                ${techsNeededOptions}
+              </select>
+              ${techSelectorsHtml}
+              <select onchange="updateJobStartDay('${job.id}', this.value)" style="padding:3px 6px; font-size:0.73rem; width:auto;" title="Pin or auto-schedule start date">
+                ${startDayOptions}
+              </select>
+            </div>
           </div>
         `;
       }).join('');
     }
 
-    function renderKPIs() {
-      const totalJobs = appState.jobs.length;
-      const scheduledJobIds = new Set(appState.schedule.map(s => s.jobId));
-      const schedCount = scheduledJobIds.size;
-      const bookedJobDays = appState.schedule.reduce((sum, s) => sum + s.daysCount, 0);
-      let bookedWorkDays = 0;
-      let bookedTravelDays = 0;
-      appState.schedule.forEach(s => {
-        const j = appState.jobs.find(item => item.id === s.jobId);
-        if (j) {
-          const bd = getJobDayBreakdown(j);
-          bookedWorkDays += bd.workDays;
-          bookedTravelDays += bd.travelOutDays + bd.returnTravelDays;
-        }
-      });
-      const totalMiles = appState.schedule.reduce((sum, s) => sum + s.dispatchMiles, 0);
-      const avgMiles = appState.schedule.length > 0 ? Math.round(totalMiles / appState.schedule.length) : 0;
-
-      let flyCount = 0;
-      let driveCount = 0;
-      appState.schedule.forEach(s => {
-        const tv = s.travelEval || evaluateTravelMode(s.dispatchMiles);
-        if (tv.mode === 'Fly') flyCount++;
-        else driveCount++;
-      });
-
-      const totalAvailDays = appState.technicians.reduce((sum, t) => sum + t.availableDays.length, 0);
-      const utilPct = totalAvailDays > 0 ? Math.round((bookedJobDays / totalAvailDays) * 100) : 0;
-
-      document.getElementById('kpiScheduledJobs').textContent = `${schedCount} / ${totalJobs}`;
-      document.getElementById('kpiJobDaysSub').textContent = `${bookedWorkDays} work days + ${bookedTravelDays} travel days`;
-      document.getElementById('kpiTotalMiles').textContent = `${totalMiles.toLocaleString()} mi`;
-      document.getElementById('kpiAvgMilesSub').textContent = `Avg ${avgMiles} mi/dispatch • ✈️ ${flyCount} Fly / 🚗 ${driveCount} Drive`;
-      document.getElementById('kpiUtilization').textContent = `${utilPct}%`;
-      document.getElementById('kpiUtilSub').textContent = `${bookedJobDays} of ${totalAvailDays} available tech-days`;
-    }
-
-    function getFormattedWeekDates() {
-      const inputVal = document.getElementById('weekStartInput').value;
-      if (!inputVal) return DAY_NAMES.map(d => d);
-
-      const [y, m, d] = inputVal.split('-').map(Number);
-      const base = new Date(y, m - 1, d);
-      return DAY_SHORT.map((shortName, idx) => {
-        const dt = new Date(base);
-        dt.setDate(base.getDate() + idx);
-        const mo = dt.getMonth() + 1;
-        const da = dt.getDate();
-        return `${shortName} ${mo}/${da}`;
-      });
-    }
-
     function renderWeeklyCalendar() {
       const table = document.getElementById('weeklyCalendarTable');
-      const dayHeaders = getFormattedWeekDates();
+      const dates = getFormattedWeekDates();
 
       let html = `
         <thead>
           <tr>
-            <th>Technician</th>
-            ${dayHeaders.map(h => `<th>${escapeHtml(h)}</th>`).join('')}
+            <th>Tech</th>
+            ${DAY_NAMES.map((d, i) => `<th>${DAY_SHORT[i]} <span style="font-weight:500; color:var(--text-light);">${dates[i]}</span></th>`).join('')}
           </tr>
         </thead>
         <tbody>
       `;
 
-      if (appState.technicians.length === 0) {
-        html += `<tr><td colspan="6" style="text-align:center; padding:24px; color:var(--text-light);">Add technicians on the left to generate the weekly calendar.</td></tr></tbody>`;
-        table.innerHTML = html;
-        return;
-      }
-
       appState.technicians.forEach(tech => {
-        const shortHome = (tech.shortLocation || tech.locationLabel || '').split(',')[0];
-        html += `<tr>
-          <td class="tech-col" title="${escapeHtml(tech.name)} — ${escapeHtml(tech.locationLabel)}">
-            <div style="display:flex; align-items:center; gap:5px;">
-              <span class="tech-swatch" style="background:${tech.color}; margin-top:0; width:9px; height:9px;"></span>
-              <div style="min-width:0; overflow:hidden;">
-                <div style="font-size:0.82rem; font-weight:800; color:var(--text-main); line-height:1.15;">${escapeHtml(tech.name)}</div>
-                <div style="font-size:0.66rem; color:var(--text-muted); font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(shortHome)}</div>
+        const cityShort = (tech.shortLocation || tech.locationLabel).split(',')[0];
+        html += `
+          <tr>
+            <td class="tech-col" title="${escapeHtml(tech.name)} — ${escapeHtml(tech.locationLabel)}">
+              <div style="display:flex; align-items:center; gap:5px;">
+                <span class="tech-swatch" style="background:${tech.color}; margin-top:0;"></span>
+                <span style="font-weight:800; font-size:0.84rem;">${escapeHtml(tech.name)}</span>
               </div>
-            </div>
-          </td>
+              <div style="font-size:0.68rem; color:var(--text-muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(cityShort)}</div>
+            </td>
         `;
 
-        for (let day = 0; day < 5; day++) {
-          if (!tech.availableDays.includes(day)) {
-            html += `<td class="day-off">PTO</td>`;
-            continue;
-          }
-
-          // Check if tech has an assignment covering this day
-          const assignment = appState.schedule.find(
-            s => s.techId === tech.id && day >= s.startDay && day <= s.endDay
-          );
-
-          if (!assignment) {
-            html += `<td class="day-open">Open</td>`;
-          } else {
+        let day = 0;
+        while (day < 5) {
+          const assignment = appState.schedule.find(s => s.techId === tech.id && s.startDay === day);
+          if (assignment) {
             const job = appState.jobs.find(j => j.id === assignment.jobId);
-            const dayOffset = day - assignment.startDay;
-            const dayNum = dayOffset + 1;
-            const phase = job ? getPhaseForOffset(job, dayOffset) : { type: 'work', badgeText: `Day ${dayNum}/${assignment.daysCount}` };
+            const span = Math.min(assignment.daysCount, 5 - day);
             const travel = assignment.travelEval || evaluateTravelMode(assignment.dispatchMiles);
-            const crewTag = (assignment.crewTotal || 1) > 1 ? ` • Crew ${assignment.crewIndex}/${assignment.crewTotal}` : '';
-            const reqPrefix = job && job.requestNumber ? `[#${escapeHtml(job.requestNumber)}] ` : '';
-            const prioMeta = getPriorityMeta(job ? job.priority : '3');
-            const billingLabel = job && job.billingType === 'Warranty' ? 'Warranty' : 'Cust. Pay';
-            const phasePillBg = phase.type === 'work' ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.38)';
-            const rightStatus = phase.type === 'travel_out'
-              ? `${travel.icon} ${travel.mode} Out (${travel.bestText}${assignment.isChainedFromPriorJob ? ' chained' : ''})`
-              : phase.type === 'return_travel'
-                ? `${travel.icon} Return Home`
-                : (dayNum === 1 ? `${travel.icon} ${travel.mode} (${travel.bestText}${assignment.isChainedFromPriorJob ? ' chained' : ''})` : 'On-site');
+            const bd = getJobDayBreakdown(job);
+            const crewBadge = (assignment.crewTotal || 1) > 1 ? ` • Crew ${assignment.crewIndex}/${assignment.crewTotal}` : '';
+            const reqText = job.requestNumber ? `#${escapeHtml(job.requestNumber)} ` : '';
+            const phaseSummary = [
+              bd.travelOutDays > 0 ? `${bd.travelOutDays}d Out` : '',
+              `${bd.workDays}d Work`,
+              bd.returnDays > 0 ? `${bd.returnDays}d Ret` : ''
+            ].filter(Boolean).join(' + ');
+
             html += `
-              <td>
+              <td colspan="${span}">
                 <div class="job-block" style="background:${tech.color};">
-                  <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
-                    <span style="font-size:0.66rem; font-weight:800; padding:1px 6px; border-radius:4px; background:${phasePillBg};">${phase.badgeText}</span>
-                    <span style="font-size:0.66rem; opacity:0.9;">${billingLabel}</span>
-                  </div>
-                  <div class="job-block-title">${reqPrefix}${escapeHtml(job ? job.title : 'Job')}</div>
+                  <div class="job-block-title">${reqText}${escapeHtml(job.title)}</div>
                   <div class="job-block-meta">
-                    <span>${prioMeta.label}${crewTag}</span>
-                    <span>${rightStatus}</span>
+                    <span>📍 ${escapeHtml(job.shortLocation)}${crewBadge}</span>
+                    <span>${travel.icon} ${travel.mode} • ${assignment.dispatchMiles} mi</span>
                   </div>
-                  <div style="font-size:0.67rem; opacity:0.9;">📍 ${escapeHtml(job ? job.locationLabel : '')}</div>
+                  <div class="job-block-meta" style="opacity:0.88;">
+                    <span>${phaseSummary}</span>
+                    <span>${span}d block</span>
+                  </div>
                 </div>
               </td>
             `;
+            day += span;
+            continue;
           }
+
+          const coveredByEarlier = appState.schedule.find(s => s.techId === tech.id && day > s.startDay && day <= s.endDay);
+          if (coveredByEarlier) {
+            day++;
+            continue;
+          }
+
+          if (!tech.availableDays.includes(day)) {
+            html += `<td class="day-off">PTO</td>`;
+          } else {
+            html += `<td class="day-open">Open</td>`;
+          }
+          day++;
         }
 
         html += `</tr>`;
@@ -2367,113 +2581,98 @@
 
     function renderTerritoryMap() {
       const svg = document.getElementById('territorySvg');
+      if (!svg) return;
+      setupMapInteractions();
       svg.onclick = handleMapClick;
 
       const elements = [];
+      elements.push(`<rect x="0" y="0" width="560" height="440" fill="#eef6ff" />`);
+      elements.push(`<g id="mapViewportGroup">`);
 
-      // Stylized Landmass Polygon covering all states East of the Rockies (Front Range to Atlantic/New England)
-      const coastPoints = [
-        [-106.5, 49.0], [-95.0, 49.0], [-89.5, 48.0], [-84.5, 46.5], [-82.5, 43.0],
-        [-79.0, 43.3], [-75.0, 45.0], [-71.0, 45.0], [-67.0, 47.0], [-67.0, 44.8],
-        [-70.2, 43.6], [-70.6, 41.6], [-74.0, 40.6], [-75.5, 38.8], [-76.0, 36.8],
-        [-75.5, 35.3], [-77.9, 34.2], [-79.9, 32.8], [-81.1, 32.0], [-81.6, 30.3],
-        [-80.1, 25.8], [-81.8, 26.2], [-82.6, 27.8], [-84.2, 30.0], [-87.5, 30.3],
-        [-90.0, 29.3], [-93.8, 29.8], [-95.3, 29.2], [-97.2, 26.0], [-99.5, 27.5],
-        [-103.0, 29.0], [-106.5, 31.8]
-      ].map(([lon, lat]) => {
-        const pt = latLonToSvg(lat, lon);
-        return `${pt.px.toFixed(1)},${pt.py.toFixed(1)}`;
-      }).join(' ');
-      elements.push(`<polygon points="${coastPoints}" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>`);
+      // Subtle lat/lon graticule lines
+      for (let lon = -105; lon <= -70; lon += 5) {
+        const p1 = latLonToSvg(MAP_BOUNDS.maxLat, lon);
+        const p2 = latLonToSvg(MAP_BOUNDS.minLat, lon);
+        elements.push(`<line x1="${p1.px.toFixed(1)}" y1="${p1.py.toFixed(1)}" x2="${p2.px.toFixed(1)}" y2="${p2.py.toFixed(1)}" stroke="#dbeafe" stroke-width="0.7" />`);
+      }
+      for (let lat = 25; lat <= 48; lat += 5) {
+        const p1 = latLonToSvg(lat, MAP_BOUNDS.minLon);
+        const p2 = latLonToSvg(lat, MAP_BOUNDS.maxLon);
+        elements.push(`<line x1="${p1.px.toFixed(1)}" y1="${p1.py.toFixed(1)}" x2="${p2.px.toFixed(1)}" y2="${p2.py.toFixed(1)}" stroke="#dbeafe" stroke-width="0.7" />`);
+      }
 
-      // Regional Reference Labels across East of the Rockies
-      const regionLabels = [
-        { name: 'PLAINS / FRONT RANGE', lat: 41.5, lon: -101.5 },
-        { name: 'TEXAS', lat: 31.3, lon: -97.5 },
-        { name: 'MIDWEST', lat: 41.8, lon: -90.0 },
-        { name: 'GREAT LAKES', lat: 43.2, lon: -83.5 },
-        { name: 'MID-SOUTH', lat: 35.0, lon: -89.5 },
-        { name: 'SOUTHEAST', lat: 32.8, lon: -82.5 },
-        { name: 'MID-ATLANTIC', lat: 39.8, lon: -77.5 },
-        { name: 'NORTHEAST', lat: 43.2, lon: -72.8 },
-        { name: 'FLORIDA', lat: 28.4, lon: -81.6 }
-      ];
-      regionLabels.forEach(r => {
-        const pt = latLonToSvg(r.lat, r.lon);
-        elements.push(`<text x="${pt.px}" y="${pt.py}" font-size="8.5" fill="#cbd5e1" font-weight="800" text-anchor="middle" letter-spacing="0.06em">${r.name}</text>`);
+      // Landmass polygon for US East of the Rockies
+      const landPoints = US_EAST_COASTLINE
+        .map(([lon, lat]) => {
+          const pt = latLonToSvg(lat, lon);
+          return `${pt.px.toFixed(1)},${pt.py.toFixed(1)}`;
+        })
+        .join(' ');
+      elements.push(`<polygon points="${landPoints}" fill="#ffffff" stroke="#64748b" stroke-width="1.35" stroke-linejoin="round" />`);
+
+      // Lake Michigan cutout
+      const lakePoints = LAKE_MICHIGAN_POLY
+        .map(([lon, lat]) => {
+          const pt = latLonToSvg(lat, lon);
+          return `${pt.px.toFixed(1)},${pt.py.toFixed(1)}`;
+        })
+        .join(' ');
+      elements.push(`<polygon points="${lakePoints}" fill="#dbeafe" stroke="#93c5fd" stroke-width="0.9" />`);
+
+      // State borders
+      US_STATE_BORDERS.forEach(poly => {
+        const pts = poly
+          .map(([lon, lat]) => {
+            const pt = latLonToSvg(lat, lon);
+            return `${pt.px.toFixed(1)},${pt.py.toFixed(1)}`;
+          })
+          .join(' ');
+        elements.push(`<polyline points="${pts}" fill="none" stroke="#cbd5e1" stroke-width="0.9" stroke-linejoin="round" />`);
       });
 
-      // Latitude / Longitude grid lines
-      for (let lon = -105; lon <= -70; lon += 5) {
-        const pt = latLonToSvg(49.0, lon);
-        elements.push(`<line x1="${pt.px}" y1="25" x2="${pt.px}" y2="405" stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="3 3"/>`);
-        elements.push(`<text x="${pt.px}" y="17" font-size="9.5" fill="#64748b" text-anchor="middle">${Math.abs(lon)}°W</text>`);
-      }
-      for (let lat = 26; lat <= 46; lat += 4) {
-        const pt = latLonToSvg(lat, -106.5);
-        elements.push(`<line x1="35" y1="${pt.py}" x2="525" y2="${pt.py}" stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="3 3"/>`);
-        elements.push(`<text x="18" y="${pt.py + 3}" font-size="9.5" fill="#64748b" text-anchor="middle">${lat}°N</text>`);
-      }
+      // State abbreviation labels
+      STATE_ABBR_LABELS.forEach(st => {
+        const pt = latLonToSvg(st.lat, st.lon);
+        elements.push(`<text x="${pt.px.toFixed(1)}" y="${pt.py.toFixed(1)}" font-size="7.5" font-weight="700" fill="#94a3b8" text-anchor="middle">${st.code}</text>`);
+      });
 
-      // Draw dashed assignment route lines
-      const routeSummaryItems = [];
+      // Assigned dispatch route lines (supports chained job-to-job legs)
       appState.schedule.forEach(s => {
         const tech = appState.technicians.find(t => t.id === s.techId);
         const job = appState.jobs.find(j => j.id === s.jobId);
         if (!tech || !job) return;
 
-        const travel = s.travelEval || evaluateTravelMode(s.dispatchMiles);
-        const startLat = s.originX !== undefined ? s.originX : tech.x;
-        const startLon = s.originY !== undefined ? s.originY : tech.y;
-        const tPt = latLonToSvg(startLat, startLon);
-        const jPt = latLonToSvg(job.x, job.y);
-        const midX = (tPt.px + jPt.px) / 2;
-        const midY = (tPt.py + jPt.py) / 2;
+        const startPt = latLonToSvg(s.originX, s.originY);
+        const endPt = latLonToSvg(job.x, job.y);
+        const midX = (startPt.px + endPt.px) / 2;
+        const midY = (startPt.py + endPt.py) / 2;
 
-        elements.push(`<line x1="${tPt.px}" y1="${tPt.py}" x2="${jPt.px}" y2="${jPt.py}" stroke="${tech.color}" stroke-width="2.2" stroke-dasharray="${travel.mode === 'Fly' ? '3 5' : '7 3'}" opacity="0.85"/>`);
-        elements.push(`<rect x="${midX - 34}" y="${midY - 9}" width="68" height="18" rx="4" fill="#ffffff" stroke="${tech.color}" stroke-width="1"/>`);
-        elements.push(`<text x="${midX}" y="${midY + 4}" font-size="9.5" font-weight="700" fill="${tech.color}" text-anchor="middle">${travel.icon} ${s.dispatchMiles} mi</text>`);
-
-        const originDisplay = s.isChainedFromPriorJob
-          ? `${tech.name} [${s.originLabel}]`
-          : `${tech.name} (${tech.locationLabel})`;
-        const homeComparison = s.isChainedFromPriorJob
-          ? ` • Chained from prior job (vs. ${s.homeMiles} mi from home base)`
-          : '';
-
-        routeSummaryItems.push(`
-          <div style="padding:6px 8px; border:1px solid var(--border); border-radius:6px; background:#fff;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-              <span style="font-weight:700; color:${tech.color};">${escapeHtml(originDisplay)} → ${escapeHtml(job.locationLabel)}</span>
-              <span class="badge ${travel.mode === 'Fly' ? 'badge-purple' : 'badge-slate'}">${travel.icon} ${travel.mode} (${travel.bestText})</span>
-            </div>
-            <div style="margin-top:2px;">${escapeHtml(job.title)} • <strong>${s.dispatchMiles} mi</strong> (Drive: ${travel.driveText} vs. Fly: ${travel.flyText})${escapeHtml(homeComparison)}</div>
-          </div>
+        elements.push(`
+          <line x1="${startPt.px.toFixed(1)}" y1="${startPt.py.toFixed(1)}" x2="${endPt.px.toFixed(1)}" y2="${endPt.py.toFixed(1)}"
+                stroke="${tech.color}" stroke-width="2" stroke-dasharray="5,4" opacity="0.88" />
+          <rect x="${(midX - 24).toFixed(1)}" y="${(midY - 8).toFixed(1)}" width="48" height="14" rx="4" fill="#ffffff" stroke="${tech.color}" stroke-width="1" />
+          <text x="${midX.toFixed(1)}" y="${(midY + 2).toFixed(1)}" font-size="7.5" font-weight="800" fill="${tech.color}" text-anchor="middle">${s.dispatchMiles} mi</text>
         `);
       });
 
-      document.getElementById('routeDistanceSummary').innerHTML = routeSummaryItems.length > 0
-        ? routeSummaryItems.join('')
-        : '<div>No active dispatch routes yet.</div>';
-
-      // Draw Job Site Markers (Squares)
+      // Job site markers (squares)
       appState.jobs.forEach((job, idx) => {
         const jPt = latLonToSvg(job.x, job.y);
-        const sched = appState.schedule.find(s => s.jobId === job.id);
-        const tech = sched ? appState.technicians.find(t => t.id === sched.techId) : null;
-        const fill = tech ? tech.color : '#0f172a';
-        const mapCity = (job.shortLocation || job.locationLabel).split(',')[0];
+        const assigned = appState.schedule.find(s => s.jobId === job.id);
+        const tech = assigned ? appState.technicians.find(t => t.id === assigned.techId) : null;
+        const fill = tech ? tech.color : '#dc2626';
+        const label = `J${idx + 1}`;
 
         elements.push(`
           <g>
-            <rect x="${jPt.px - 10}" y="${jPt.py - 10}" width="20" height="20" rx="4" fill="${fill}" stroke="#ffffff" stroke-width="2"/>
-            <text x="${jPt.px}" y="${jPt.py + 3.5}" font-size="9.5" font-weight="800" fill="#ffffff" text-anchor="middle">J${idx + 1}</text>
-            <text x="${jPt.px}" y="${jPt.py + 21}" font-size="9.5" font-weight="700" fill="#0f172a" text-anchor="middle">${escapeHtml(mapCity)} (${job.days}d)</text>
+            <rect x="${(jPt.px - 7).toFixed(1)}" y="${(jPt.py - 7).toFixed(1)}" width="14" height="14" rx="3" fill="${fill}" stroke="#ffffff" stroke-width="1.8" />
+            <text x="${jPt.px.toFixed(1)}" y="${(jPt.py + 2.8).toFixed(1)}" font-size="7.5" font-weight="800" fill="#ffffff" text-anchor="middle">${label}</text>
+            <text x="${jPt.px.toFixed(1)}" y="${(jPt.py + 16).toFixed(1)}" font-size="7.5" font-weight="700" fill="#0f172a" text-anchor="middle">${escapeHtml(job.shortLocation.split(',')[0])}</text>
           </g>
         `);
       });
 
-      // Draw Technician Home Base Pins (Circles)
+      // Technician home base markers (circles)
       appState.technicians.forEach(tech => {
         const tPt = latLonToSvg(tech.x, tech.y);
         const initials = tech.name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
@@ -2481,35 +2680,66 @@
 
         elements.push(`
           <g>
-            <circle cx="${tPt.px}" cy="${tPt.py}" r="12" fill="${tech.color}" stroke="#ffffff" stroke-width="2.5"/>
-            <text x="${tPt.px}" y="${tPt.py + 3.5}" font-size="9.5" font-weight="800" fill="#ffffff" text-anchor="middle">${escapeHtml(initials)}</text>
-            <text x="${tPt.px}" y="${tPt.py - 15}" font-size="9.5" font-weight="700" fill="${tech.color}" text-anchor="middle">${escapeHtml(tech.name)} (${escapeHtml(cityShort)})</text>
+            <circle cx="${tPt.px.toFixed(1)}" cy="${tPt.py.toFixed(1)}" r="10.5" fill="${tech.color}" stroke="#ffffff" stroke-width="2"/>
+            <text x="${tPt.px.toFixed(1)}" y="${(tPt.py + 3).toFixed(1)}" font-size="8.5" font-weight="800" fill="#ffffff" text-anchor="middle">${escapeHtml(initials)}</text>
+            <text x="${tPt.px.toFixed(1)}" y="${(tPt.py - 13.5).toFixed(1)}" font-size="8.5" font-weight="700" fill="${tech.color}" text-anchor="middle">${escapeHtml(tech.name)} (${escapeHtml(cityShort)})</text>
           </g>
         `);
       });
 
+      elements.push(`</g>`);
       svg.innerHTML = elements.join('');
+      updateMapZoomUI();
+
+      // Route summary legend below map
+      const summaryEl = document.getElementById('routeDistanceSummary');
+      if (summaryEl) {
+        if (appState.schedule.length === 0) {
+          summaryEl.innerHTML = `<div style="color:var(--text-light);">Add service jobs to see assigned technician routes and mileage legs here.</div>`;
+        } else {
+          summaryEl.innerHTML = appState.schedule.map(s => {
+            const tech = appState.technicians.find(t => t.id === s.techId);
+            const job = appState.jobs.find(j => j.id === s.jobId);
+            if (!tech || !job) return '';
+            const travel = s.travelEval || evaluateTravelMode(s.dispatchMiles);
+            const chainTag = s.isChainedFromPriorJob
+              ? ` <span class="badge badge-amber" title="Direct from previous job site instead of ${escapeHtml(tech.locationLabel)} (${s.homeMiles} mi)">Chained (Home: ${s.homeMiles} mi)</span>`
+              : '';
+            return `
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:4px 8px; background:var(--bg-subtle); border-radius:6px; border-left:3px solid ${tech.color}; flex-wrap:wrap;">
+                <span><strong>${escapeHtml(tech.name)}</strong>: ${escapeHtml(s.originLabel.split(',')[0])} → <strong>${escapeHtml(job.shortLocation)}</strong>${chainTag}</span>
+                <span><strong>${s.dispatchMiles} mi</strong> • ${travel.icon} ${travel.mode} (${travel.bestText})</span>
+              </div>
+            `;
+          }).join('');
+        }
+      }
     }
 
     function renderDayByDayBreakdown() {
       const container = document.getElementById('dayByDayContainer');
-      const dayHeaders = getFormattedWeekDates();
+      const unschedBox = document.getElementById('unscheduledBox');
+      if (!container) return;
 
+      const dates = getFormattedWeekDates();
       let html = '';
 
       for (let day = 0; day < 5; day++) {
         const activeToday = appState.schedule.filter(s => day >= s.startDay && day <= s.endDay);
-
         html += `
           <div class="day-group">
             <div class="day-group-header">
-              <span>${DAY_NAMES[day]} (${escapeHtml(dayHeaders[day])})</span>
+              <span>${DAY_NAMES[day]} (${dates[day]})</span>
               <span class="badge ${activeToday.length > 0 ? 'badge-blue' : 'badge-slate'}">${activeToday.length} Dispatch${activeToday.length === 1 ? '' : 'es'}</span>
             </div>
         `;
 
         if (activeToday.length === 0) {
-          html += `<div class="dispatch-row" style="color:var(--text-light);">No jobs scheduled for ${DAY_NAMES[day]}.</div>`;
+          html += `
+            <div class="dispatch-row" style="color:var(--text-light);">
+              No active dispatches scheduled for ${DAY_NAMES[day]}.
+            </div>
+          `;
         } else {
           activeToday.forEach(s => {
             const tech = appState.technicians.find(t => t.id === s.techId);
@@ -2517,36 +2747,26 @@
             if (!tech || !job) return;
 
             const dayOffset = day - s.startDay;
-            const dayProgress = dayOffset + 1;
-            const isFirstDay = dayProgress === 1;
             const phase = getPhaseForOffset(job, dayOffset);
-            const bd = getJobDayBreakdown(job);
             const travel = s.travelEval || evaluateTravelMode(s.dispatchMiles);
-            const crewLabel = (s.crewTotal || 1) > 1 ? ` (Crew ${s.crewIndex} of ${s.crewTotal})` : '';
             const prioMeta = getPriorityMeta(job.priority);
-            const billingType = job.billingType === 'Warranty' ? 'Warranty' : 'Customer Pay';
-            const reqTag = job.requestNumber ? `<span class="badge badge-slate">#${escapeHtml(job.requestNumber)}</span>` : '';
-            const chainNote = s.isChainedFromPriorJob
-              ? ` <em>(Chained directly from prior job — saves going back to ${escapeHtml(tech.locationLabel)}, which would be ${s.homeMiles} mi)</em>.`
-              : '.';
-            const returnMergeTip = (s.isChainedFromPriorJob && s.priorJobHadReturnTravel && bd.travelOutDays > 0)
-              ? ` <strong>Note:</strong> Adjacent jobs both include travel days—you can combine or trim the prior job's Return Day / this job's Travel Out Day if flying direct between sites.`
-              : '';
+            const reqText = job.requestNumber ? `#${escapeHtml(job.requestNumber)} ` : '';
+            const assignedSlots = Array.isArray(job.assignedTechIds) ? job.assignedTechIds : [];
+            const isPinnedTech = assignedSlots.includes(tech.id);
 
             let rationale = '';
             if (phase.type === 'travel_out') {
-              rationale = `Outbound travel day${crewLabel} (<strong>${phase.badgeText}</strong>): <strong>${escapeHtml(tech.name)}</strong> travels <strong>${s.dispatchMiles} mi</strong> from <em>${escapeHtml(s.originLabel)}</em> to <strong>${escapeHtml(job.locationLabel)}</strong> via <strong>${travel.icon} ${travel.mode} (${travel.bestText})</strong> — Drive est. <strong>${travel.driveText}</strong> vs. Fly est. <strong>${travel.flyText}</strong>${chainNote}${returnMergeTip}`;
+              rationale = `Travel Out from <strong>${escapeHtml(s.originLabel)}</strong> → <strong>${escapeHtml(job.shortLocation)}</strong> (${s.dispatchMiles} mi • ${travel.icon} ${travel.mode} est. ${travel.bestText}${s.isChainedFromPriorJob ? '; chained directly from previous job site' : ''}).`;
+              if (s.priorJobHadReturnTravel) {
+                rationale += ` <em>Tip: Adjacent prior job also has Return Travel — you can trim 1 overlapping travel day.</em>`;
+              }
             } else if (phase.type === 'return_travel') {
-              rationale = `Return travel day${crewLabel} (<strong>${phase.badgeText}</strong>): <strong>${escapeHtml(tech.name)}</strong> returns from <strong>${escapeHtml(job.locationLabel)}</strong> back to <em>${escapeHtml(tech.locationLabel)}</em> via <strong>${travel.icon} ${travel.mode} (${travel.bestText})</strong>.`;
-            } else if (isFirstDay) {
-              rationale = `Same-day dispatch &amp; work${crewLabel} (<strong>${phase.badgeText}</strong>): <strong>${escapeHtml(tech.name)}</strong> travels <strong>${s.dispatchMiles} mi</strong> from <em>${escapeHtml(s.originLabel)}</em>. <strong>${travel.icon} ${travel.mode} is faster (${travel.bestText})</strong> — Drive est. <strong>${travel.driveText}</strong> vs. Fly est. <strong>${travel.flyText}</strong>${chainNote}`;
+              rationale = `Return Travel from <strong>${escapeHtml(job.shortLocation)}</strong> back toward <strong>${escapeHtml(tech.locationLabel)}</strong> (${s.homeMiles} mi).`;
+            } else if (dayOffset === 0) {
+              rationale = `${isPinnedTech ? '📌 Manually assigned' : 'Closest available tech'} from <strong>${escapeHtml(s.originLabel)}</strong> (${s.dispatchMiles} mi • ${travel.icon} ${travel.mode} ${travel.bestText} vs. ${travel.mode === 'Fly' ? `Drive ${travel.driveText}` : `Fly ${travel.flyText}`}).`;
             } else {
-              rationale = `On-site work day${crewLabel} (<strong>${phase.badgeText}</strong>): <strong>${escapeHtml(tech.name)}</strong> working on-site at <strong>${escapeHtml(job.locationLabel)}</strong>.`;
+              rationale = `Continuing on-site work at <strong>${escapeHtml(job.locationLabel)}</strong> (Day ${dayOffset + 1} of ${s.daysCount}).`;
             }
-
-            const phaseBadgeClass = phase.type === 'work'
-              ? 'badge-green'
-              : (phase.type === 'travel_out' ? 'badge-amber' : 'badge-purple');
 
             html += `
               <div class="dispatch-row">
@@ -2554,15 +2774,11 @@
                   <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                     <span class="tech-swatch" style="background:${tech.color}; margin-top:0;"></span>
                     <strong>${escapeHtml(tech.name)}</strong>
-                    <span style="color:var(--text-muted);">→</span>
-                    ${reqTag}
-                    <strong>${escapeHtml(job.title)}</strong>
-                    <span class="badge ${prioMeta.badgeClass}">${prioMeta.label}</span>
-                    <span class="badge ${billingType === 'Warranty' ? 'badge-amber' : 'badge-blue'}">${billingType}</span>
+                    <span>→ ${reqText}<strong>${escapeHtml(job.title)}</strong></span>
                   </div>
-                  <div style="display:flex; gap:4px; align-items:center;">
-                    ${(isFirstDay || phase.type !== 'work') ? `<span class="badge ${travel.mode === 'Fly' ? 'badge-purple' : 'badge-slate'}">${travel.icon} ${travel.mode} (${travel.bestText})</span>` : ''}
-                    <span class="badge ${phaseBadgeClass}">${phase.badgeText} • Day ${dayProgress}/${s.daysCount}</span>
+                  <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
+                    <span class="badge badge-slate">${phase.badgeText}</span>
+                    <span class="badge ${prioMeta.badgeClass}">${prioMeta.label}</span>
                   </div>
                 </div>
                 <div class="rationale-note">${rationale}</div>
@@ -2576,18 +2792,19 @@
 
       container.innerHTML = html;
 
-      // Unscheduled warnings
-      const unschedBox = document.getElementById('unscheduledBox');
-      if (appState.unscheduled.length > 0) {
-        unschedBox.style.display = 'block';
-        unschedBox.innerHTML = `
-          <strong>⚠ Unscheduled Jobs (${appState.unscheduled.length}):</strong>
-          <ul style="margin:6px 0 0; padding-left:18px;">
-            ${appState.unscheduled.map(u => `<li><strong>${escapeHtml(u.job.title)}</strong> (${u.job.days}d) — ${escapeHtml(u.reason)}</li>`).join('')}
-          </ul>
-        `;
-      } else {
-        unschedBox.style.display = 'none';
+      if (unschedBox) {
+        if (appState.unscheduled.length > 0) {
+          unschedBox.style.display = 'block';
+          unschedBox.innerHTML = `
+            <strong>⚠️ Unscheduled Jobs (${appState.unscheduled.length}):</strong>
+            <ul style="margin:6px 0 0 18px; padding:0;">
+              ${appState.unscheduled.map(u => `<li><strong>${escapeHtml(u.job.title)}</strong>: ${escapeHtml(u.reason)}</li>`).join('')}
+            </ul>
+          `;
+        } else {
+          unschedBox.style.display = 'none';
+          unschedBox.innerHTML = '';
+        }
       }
     }
 
