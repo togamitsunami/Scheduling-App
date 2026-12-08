@@ -2149,6 +2149,34 @@
       runAutoSchedule(false);
     }
 
+    function updateJobDurations(jobId, field, rawVal) {
+      const job = appState.jobs.find(j => j.id === jobId);
+      if (!job) return;
+      const val = Math.max(0, parseInt(rawVal, 10) || 0);
+      const nextWork = field === 'workDays' ? Math.max(1, val) : Math.max(1, Number(job.workDays || job.days || 1));
+      const nextOut = field === 'travelOutDays' ? val : Math.max(0, Number(job.travelOutDays || 0));
+      const nextRet = field === 'returnDays' ? val : Math.max(0, Number(job.returnDays || 0));
+
+      if (nextWork + nextOut + nextRet > 5) {
+        showToast('Total duration (Travel Out + Work + Return) cannot exceed 5 weekdays.');
+        renderJobList();
+        return;
+      }
+
+      job.workDays = nextWork;
+      job.travelOutDays = nextOut;
+      job.returnDays = nextRet;
+      job.days = nextWork + nextOut + nextRet;
+      runAutoSchedule(false);
+    }
+
+    function updateJobMeta(jobId, field, newVal) {
+      const job = appState.jobs.find(j => j.id === jobId);
+      if (!job) return;
+      job[field] = newVal;
+      runAutoSchedule(false);
+    }
+
     /* --------------------------------------------------------------------------
        PROXIMITY & CHAINED TRAVEL AUTO-SCHEDULER
        -------------------------------------------------------------------------- */
@@ -2430,6 +2458,30 @@
         const isScheduled = assignedDispatches.length > 0;
         const techsNeeded = Math.max(1, Number(job.techsNeeded || 1));
         const assignedSlots = Array.isArray(job.assignedTechIds) ? job.assignedTechIds : [];
+        const billingType = job.billingType === 'Warranty' ? 'Warranty' : 'Customer Pay';
+
+        const prioOptions = [
+          { val: '1', label: 'P1 Critical' },
+          { val: '2', label: 'P2 Urgent' },
+          { val: '3', label: 'P3 Standard' },
+          { val: '4', label: 'P4 Flexible' }
+        ].map(p => `<option value="${p.val}" ${String(job.priority || '3') === p.val ? 'selected' : ''}>${p.label}</option>`).join('');
+
+        const billingOptions = ['Customer Pay', 'Warranty'].map(b =>
+          `<option value="${b}" ${billingType === b ? 'selected' : ''}>${b}</option>`
+        ).join('');
+
+        const workDayOptions = [1, 2, 3, 4, 5].map(n =>
+          `<option value="${n}" ${bd.workDays === n ? 'selected' : ''}>${n}d Work</option>`
+        ).join('');
+
+        const travelOutOptions = [0, 1, 2].map(n =>
+          `<option value="${n}" ${bd.travelOutDays === n ? 'selected' : ''}>${n}d Out</option>`
+        ).join('');
+
+        const returnDayOptions = [0, 1, 2].map(n =>
+          `<option value="${n}" ${bd.returnDays === n ? 'selected' : ''}>${n}d Ret</option>`
+        ).join('');
 
         const techsNeededOptions = [1, 2, 3, 4, 5].map(n =>
           `<option value="${n}" ${techsNeeded === n ? 'selected' : ''}>${n} Tech${n > 1 ? 's' : ''}</option>`
@@ -2475,14 +2527,30 @@
                   <span class="badge badge-slate">J${idx + 1}</span>
                   ${job.requestNumber ? `<span class="badge badge-slate">#${escapeHtml(job.requestNumber)}</span>` : ''}
                   <span class="badge ${prioMeta.badgeClass}">${prioMeta.label}</span>
+                  <span class="badge ${billingType === 'Warranty' ? 'badge-purple' : 'badge-slate'}">${billingType}</span>
                   ${statusBadge}
                 </div>
                 <div style="font-weight:700; font-size:0.86rem; margin-top:4px;">${escapeHtml(job.title)}</div>
-                <div style="font-size:0.74rem; color:var(--text-muted);">📍 ${escapeHtml(job.locationLabel)} • <strong>${bd.totalDays}d</strong> (${durationSummary})</div>
+                <div style="font-size:0.74rem; color:var(--text-muted);">📍 ${escapeHtml(job.locationLabel)} • <strong>${bd.totalDays}d total</strong> (${durationSummary})</div>
               </div>
               <button type="button" class="btn-danger-ghost" onclick="removeJob('${job.id}')" title="Remove job">✕</button>
             </div>
-            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; width:100%; padding-top:4px; border-top:1px dashed var(--border);">
+            <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center; width:100%; padding-top:5px; border-top:1px dashed var(--border);">
+              <select onchange="updateJobDurations('${job.id}', 'workDays', this.value)" style="padding:3px 6px; font-size:0.73rem; width:auto;" title="Edit Work Days">
+                ${workDayOptions}
+              </select>
+              <select onchange="updateJobDurations('${job.id}', 'travelOutDays', this.value)" style="padding:3px 6px; font-size:0.73rem; width:auto;" title="Edit Travel Out Days">
+                ${travelOutOptions}
+              </select>
+              <select onchange="updateJobDurations('${job.id}', 'returnDays', this.value)" style="padding:3px 6px; font-size:0.73rem; width:auto;" title="Edit Return Travel Days">
+                ${returnDayOptions}
+              </select>
+              <select onchange="updateJobMeta('${job.id}', 'priority', this.value)" style="padding:3px 6px; font-size:0.73rem; width:auto;" title="Edit Priority / Urgency">
+                ${prioOptions}
+              </select>
+              <select onchange="updateJobMeta('${job.id}', 'billingType', this.value)" style="padding:3px 6px; font-size:0.73rem; width:auto;" title="Edit Billing / Coverage">
+                ${billingOptions}
+              </select>
               <select onchange="updateJobTechsNeeded('${job.id}', this.value)" style="padding:3px 6px; font-size:0.73rem; width:auto;" title="Modify technicians needed">
                 ${techsNeededOptions}
               </select>
