@@ -230,14 +230,14 @@
     /* Main Workspace Layout */
     .workspace {
       display: grid;
-      grid-template-columns: 330px minmax(0, 1fr) 340px;
+      grid-template-columns: 310px minmax(0, 1fr) 390px;
       gap: 18px;
       align-items: start;
     }
 
     @media (max-width: 1320px) {
       .workspace {
-        grid-template-columns: 340px minmax(0, 1fr);
+        grid-template-columns: 320px minmax(0, 1fr);
       }
       .right-rail {
         grid-column: 1 / -1;
@@ -929,7 +929,7 @@
             <!-- Offline City Autocomplete Datalist -->
             <datalist id="usCitiesList"></datalist>
 
-            <div class="entity-list" id="jobList" style="max-height: 440px;"></div>
+            <div class="entity-list" id="jobList" style="width: 100%; max-height: calc(100vh - 240px); min-height: 560px;"></div>
           </div>
         </div>
       </div>
