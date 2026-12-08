@@ -184,7 +184,7 @@
 
     /* Main Container */
     .container {
-      max-width: 1480px;
+      max-width: 1640px;
       margin: 0 auto;
       padding: 18px;
     }
@@ -405,7 +405,7 @@
 
     .calendar-table {
       width: 100%;
-      min-width: 760px;
+      min-width: 600px;
       border-collapse: collapse;
       table-layout: fixed;
     }
@@ -414,29 +414,30 @@
       background: #f8fafc;
       border-bottom: 2px solid var(--border);
       border-right: 1px solid var(--border);
-      padding: 10px 8px;
+      padding: 8px 6px;
       text-align: left;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 700;
       color: var(--text-muted);
     }
 
     .calendar-table th:first-child {
-      width: 175px;
+      width: 96px;
     }
 
     .calendar-table td {
       border-bottom: 1px solid var(--border);
       border-right: 1px solid var(--border);
-      padding: 7px;
+      padding: 5px;
       vertical-align: top;
-      height: 88px;
+      height: 84px;
       background: #ffffff;
     }
 
     .calendar-table td.tech-col {
       background: #f8fafc;
       font-weight: 600;
+      padding: 6px;
     }
 
     .calendar-table td.day-off {
@@ -2296,13 +2297,14 @@
       }
 
       appState.technicians.forEach(tech => {
+        const shortHome = (tech.shortLocation || tech.locationLabel || '').split(',')[0];
         html += `<tr>
-          <td class="tech-col">
-            <div style="display:flex; align-items:center; gap:7px;">
-              <span class="tech-swatch" style="background:${tech.color}; margin-top:0;"></span>
-              <div>
-                <div style="font-size:0.84rem; color:var(--text-main);">${escapeHtml(tech.name)}</div>
-                <div style="font-size:0.71rem; color:var(--text-muted); font-weight:500;">📍 ${escapeHtml(tech.locationLabel)}</div>
+          <td class="tech-col" title="${escapeHtml(tech.name)} — ${escapeHtml(tech.locationLabel)}">
+            <div style="display:flex; align-items:center; gap:5px;">
+              <span class="tech-swatch" style="background:${tech.color}; margin-top:0; width:9px; height:9px;"></span>
+              <div style="min-width:0; overflow:hidden;">
+                <div style="font-size:0.82rem; font-weight:800; color:var(--text-main); line-height:1.15;">${escapeHtml(tech.name)}</div>
+                <div style="font-size:0.66rem; color:var(--text-muted); font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(shortHome)}</div>
               </div>
             </div>
           </td>
