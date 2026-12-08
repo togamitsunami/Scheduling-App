@@ -312,6 +312,7 @@
     }
 
     input[type="text"],
+    textarea,
     select {
       width: 100%;
       padding: 8px 10px;
@@ -321,44 +322,48 @@
       color: var(--text-main);
       outline: none;
       transition: border-color 0.15s;
+      font-family: inherit;
+      font-size: 0.85rem;
     }
 
-    input:focus, select:focus {
+    input:focus, textarea:focus, select:focus {
       border-color: var(--primary);
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
     }
 
-    .day-checkboxes {
+    .quick-parse-box {
+      background: var(--primary-soft);
+      border: 1px solid #bfdbfe;
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      margin-bottom: 12px;
       display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
+      flex-direction: column;
+      gap: 7px;
     }
 
-    .day-chip {
-      display: inline-flex;
+    .quick-parse-header {
+      display: flex;
       align-items: center;
-      gap: 4px;
-      font-size: 0.76rem;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .quick-parse-status {
+      font-size: 0.72rem;
       font-weight: 600;
-      padding: 4px 8px;
-      border: 1px solid var(--border-strong);
-      border-radius: 6px;
-      background: var(--bg-subtle);
-      cursor: pointer;
-      user-select: none;
+      color: #1e40af;
+      display: none;
     }
 
-    .day-chip input {
-      margin: 0;
-      cursor: pointer;
-    }
-
-    /* Entity Lists */
+    /* Entity Lists (Techs & Jobs) */
     .entity-list {
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 360px;
       overflow-y: auto;
       padding-right: 2px;
     }
@@ -366,40 +371,64 @@
     .entity-item {
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
-      padding: 10px 12px;
+      padding: 10px 11px;
       background: #ffffff;
       display: flex;
-      align-items: flex-start;
       justify-content: space-between;
-      gap: 10px;
+      align-items: flex-start;
+      gap: 8px;
     }
 
     .tech-swatch {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
+      width: 11px;
+      height: 11px;
+      border-radius: 999px;
       display: inline-block;
       flex-shrink: 0;
-      margin-top: 3px;
     }
 
+    .day-checkboxes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      width: 100%;
+    }
+
+    .day-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* Badges */
     .badge {
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
       font-size: 0.7rem;
       font-weight: 700;
       padding: 2px 7px;
       border-radius: 999px;
+      white-space: nowrap;
     }
 
-    .badge-blue { background: var(--primary-soft); color: var(--primary); }
-    .badge-green { background: var(--success-soft); color: var(--success); }
-    .badge-amber { background: var(--warning-soft); color: var(--warning); }
-    .badge-red { background: var(--danger-soft); color: var(--danger); }
-    .badge-slate { background: #e2e8f0; color: #334155; }
-    .badge-purple { background: #f3e8ff; color: #7e22ce; }
+    .badge-blue { background: #dbeafe; color: #1e40af; }
+    .badge-green { background: #d1fae5; color: #065f46; }
+    .badge-amber { background: #fef3c7; color: #92400e; }
+    .badge-red { background: #fee2e2; color: #991b1b; }
+    .badge-purple { background: #ede9fe; color: #5b21b6; }
+    .badge-slate { background: #f1f5f9; color: #334155; }
 
-    /* Weekly Calendar Grid */
+    /* Weekly Calendar */
     .calendar-wrap {
+      width: 100%;
       overflow-x: auto;
     }
 
@@ -410,37 +439,66 @@
       table-layout: fixed;
     }
 
-    .calendar-table th {
-      background: #f8fafc;
-      border-bottom: 2px solid var(--border);
-      border-right: 1px solid var(--border);
-      padding: 8px 6px;
-      text-align: left;
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--text-muted);
-    }
-
-    .calendar-table th:first-child {
-      width: 96px;
-    }
-
+    .calendar-table th,
     .calendar-table td {
       border-bottom: 1px solid var(--border);
       border-right: 1px solid var(--border);
-      padding: 5px;
+      padding: 8px 6px;
       vertical-align: top;
-      height: 84px;
-      background: #ffffff;
+      text-align: left;
     }
 
+    .calendar-table th {
+      background: var(--bg-subtle);
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .calendar-table th:first-child,
     .calendar-table td.tech-col {
+      width: 96px;
       background: #f8fafc;
-      font-weight: 600;
-      padding: 6px;
     }
 
-    .calendar-table td.day-off {
+    .job-block {
+      color: #ffffff;
+      border-radius: 8px;
+      padding: 7px 8px;
+      font-size: 0.75rem;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .job-block-title {
+      font-weight: 800;
+      font-size: 0.78rem;
+      line-height: 1.25;
+    }
+
+    .job-block-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.69rem;
+      opacity: 0.95;
+      flex-wrap: wrap;
+    }
+
+    .day-open {
+      color: #94a3b8;
+      font-size: 0.74rem;
+      text-align: center;
+      vertical-align: middle !important;
+      height: 62px;
+    }
+
+    .day-off {
       background: repeating-linear-gradient(
         -45deg,
         #f8fafc,
@@ -449,61 +507,95 @@
         #f1f5f9 12px
       );
       color: #94a3b8;
-      font-size: 0.74rem;
-      text-align: center;
-      vertical-align: middle;
-    }
-
-    .calendar-table td.day-open {
-      color: #94a3b8;
-      font-size: 0.74rem;
-    }
-
-    .job-block {
-      border-radius: 8px;
-      padding: 7px 9px;
-      color: #ffffff;
-      font-size: 0.77rem;
-      box-shadow: 0 2px 5px rgba(15, 23, 42, 0.12);
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-
-    .job-block-title {
+      font-size: 0.73rem;
       font-weight: 700;
-      line-height: 1.25;
-      word-break: break-word;
+      text-align: center;
+      vertical-align: middle !important;
     }
 
-    .job-block-meta {
-      font-size: 0.69rem;
-      opacity: 0.94;
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 4px;
-    }
-
-    /* Territory Map + Breakdown Split */
+    /* Bottom Split (Map & Day-by-Day Rationale) */
     .bottom-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 18px;
+      align-items: start;
     }
 
-    @media (max-width: 1180px) {
+    @media (max-width: 1120px) {
       .bottom-grid {
         grid-template-columns: 1fr;
       }
     }
 
+    /* Map Container & Zoom Controls */
     .map-container {
       position: relative;
-      background: #f8fafc;
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
       overflow: hidden;
+      background: #eef6ff;
+    }
+
+    .map-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      cursor: grab;
+      user-select: none;
+    }
+
+    .map-svg.is-dragging {
+      cursor: grabbing;
+    }
+
+    .pin-banner {
+      display: none;
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      right: 8px;
+      z-index: 12;
+      background: #fef3c7;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .map-zoom-controls {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      z-index: 10;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 4px 6px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .map-zoom-controls button {
+      padding: 3px 8px;
+      font-size: 0.75rem;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+    }
+
+    .map-zoom-level {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      min-width: 38px;
+      text-align: center;
     }
 
     .card.map-fullscreen {
@@ -512,162 +604,78 @@
       z-index: 90;
       display: flex;
       flex-direction: column;
-      box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.45);
-      border: 2px solid var(--primary);
+      box-shadow: 0 25px 50px rgba(15, 23, 42, 0.35);
     }
 
     .card.map-fullscreen .card-body {
       flex: 1;
+      overflow-y: auto;
       display: flex;
       flex-direction: column;
-      overflow-y: auto;
     }
 
     .card.map-fullscreen .map-container {
       flex: 1;
-      min-height: 420px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
+      min-height: 460px;
     }
 
     .card.map-fullscreen .map-svg {
-      max-height: calc(100vh - 210px);
-      width: 100%;
-      object-fit: contain;
-    }
-
-    .map-svg {
-      width: 100%;
-      height: auto;
-      display: block;
-      cursor: grab;
-      user-select: none;
-      touch-action: none;
-    }
-
-    .map-svg:active {
-      cursor: grabbing;
-    }
-
-    .map-svg.pinning-mode {
-      cursor: crosshair;
-    }
-
-    .map-zoom-controls {
-      position: absolute;
-      bottom: 10px;
-      right: 10px;
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      background: rgba(255, 255, 255, 0.94);
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      padding: 4px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
-      z-index: 10;
-    }
-
-    .map-zoom-controls button {
-      padding: 3px 8px;
-      font-size: 0.76rem;
-      font-weight: 800;
-      border-radius: 6px;
-      background: #ffffff;
-      color: var(--text-main);
-      border: 1px solid var(--border);
-    }
-
-    .map-zoom-controls button:hover {
-      background: var(--primary-soft);
-      color: var(--primary);
-      border-color: #bfdbfe;
-    }
-
-    .map-zoom-level {
-      font-size: 0.72rem;
-      font-weight: 700;
-      color: var(--text-muted);
-      padding: 0 5px;
-      min-width: 40px;
-      text-align: center;
-    }
-
-    .pin-banner {
-      background: #fef3c7;
-      border-bottom: 1px solid #fcd34d;
-      color: #92400e;
-      padding: 8px 12px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      display: none;
-      align-items: center;
-      justify-content: space-between;
+      height: 100%;
+      max-height: 74vh;
     }
 
     /* Day-by-Day Breakdown */
-    .day-timeline {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      max-height: 490px;
-      overflow-y: auto;
-      padding-right: 4px;
-    }
-
     .day-group {
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
       overflow: hidden;
+      margin-bottom: 10px;
     }
 
     .day-group-header {
-      background: #f1f5f9;
-      padding: 7px 12px;
-      font-size: 0.82rem;
-      font-weight: 700;
+      background: var(--bg-subtle);
+      padding: 7px 11px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-weight: 800;
       display: flex;
       justify-content: space-between;
       align-items: center;
     }
 
     .dispatch-row {
-      padding: 9px 12px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-size: 0.8rem;
+      padding: 8px 11px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.78rem;
+    }
+
+    .dispatch-row:last-child {
+      border-bottom: none;
     }
 
     .dispatch-row-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
     }
 
     .rationale-note {
-      font-size: 0.74rem;
+      margin-top: 4px;
+      font-size: 0.73rem;
       color: var(--text-muted);
-      background: var(--bg-subtle);
-      padding: 5px 8px;
-      border-radius: 6px;
-      border-left: 3px solid var(--primary);
     }
 
-    /* Unscheduled Alert */
-    .unscheduled-box {
-      margin-top: 12px;
-      padding: 12px;
+    .unscheduled-alert {
+      display: none;
+      margin-top: 10px;
+      padding: 10px 12px;
       border-radius: var(--radius-sm);
       background: var(--danger-soft);
       border: 1px solid #fecaca;
       color: #991b1b;
-      font-size: 0.8rem;
-      display: none;
+      font-size: 0.78rem;
     }
 
     /* Toast Notification */
@@ -729,7 +737,7 @@
       </button>
       <button class="btn-ghost-dark" onclick="copyDispatchSummary()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-        Copy Weekly Plan
+        Copy Schedule
       </button>
       <button class="btn-ghost-dark" onclick="pullLatestVersion()" title="Save your current work and pull the latest deployed version of this app">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
@@ -814,6 +822,10 @@
               Weekly Dispatch Calendar (Mon – Fri)
             </div>
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn-outline" style="padding:4px 9px; font-size:0.74rem; color:var(--primary); border-color:#bfdbfe; background:var(--primary-soft);" onclick="copyDispatchSummary()" title="Copy this week's schedule to clipboard for email or messages">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                Copy Schedule
+              </button>
               <button type="button" class="btn-outline" style="padding:4px 8px; font-size:0.74rem;" onclick="shiftWeek(-7)" title="Go to previous week">◀ Prev</button>
               <label style="font-size:0.76rem; font-weight:600; color:var(--text-muted);" for="weekStartInput">Week Of:</label>
               <input type="date" id="weekStartInput" onchange="handleWeekChange(this.value)" style="padding:4px 8px; font-size:0.78rem; width:auto;" />
@@ -876,16 +888,15 @@
               <span class="badge badge-amber" id="efficiencyBadge">Closest Tech Logic</span>
             </div>
             <div class="card-body">
-              <div class="day-timeline" id="dayByDayContainer"></div>
-              <div class="unscheduled-box" id="unscheduledBox"></div>
+              <div id="dayByDayContainer" style="max-height: 520px; overflow-y: auto; padding-right: 2px;"></div>
+              <div class="unscheduled-alert" id="unscheduledBox"></div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- RIGHT COLUMN: SERVICE JOBS & WORK ORDERS -->
+      <!-- RIGHT COLUMN: SERVICE JOBS & DURATION -->
       <div class="stack right-rail">
-        <!-- CARD 2: JOBS / WORK ORDERS -->
         <div class="card">
           <div class="card-header">
             <div class="card-title">
@@ -893,12 +904,28 @@
               2. Service Jobs &amp; Duration
             </div>
             <div style="display:flex; align-items:center; gap:6px;">
-              <button type="button" class="btn-outline" style="padding:4px 8px; font-size:0.72rem;" onclick="copyJobsFromPreviousWeek()" title="Copy uncompleted or recurring jobs from the previous week">Copy Prev Week</button>
-              <button type="button" class="btn-outline" style="padding:4px 8px; font-size:0.72rem;" onclick="clearAllJobs(true)" title="Remove all jobs from queue">Clear All</button>
+              <button type="button" class="btn-outline" style="padding:4px 8px; font-size:0.72rem;" onclick="copyJobsFromPreviousWeek()" title="Carry over jobs from the previous week">Copy Prev Week</button>
               <span class="badge badge-green" id="jobCountBadge">0 Jobs</span>
             </div>
           </div>
           <div class="card-body">
+            <div class="quick-parse-box">
+              <div class="quick-parse-header">
+                <span>⚡ Quick Paste / Auto-Fill from Email or Note</span>
+                <button type="button" class="btn-outline" style="padding:2px 7px; font-size:0.7rem;" onclick="clearQuickPaste()">Clear</button>
+              </div>
+              <textarea id="jobQuickPaste" rows="3" placeholder="Paste job email, ticket, or notes here..."></textarea>
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                <button type="button" class="btn-primary" style="padding:6px 11px; font-size:0.78rem;" onclick="parseJobDescriptionText(false)">
+                  Auto-Fill Form Fields
+                </button>
+                <button type="button" class="btn-success" style="padding:6px 11px; font-size:0.78rem;" onclick="parseJobDescriptionText(true)" title="Parse fields and add directly to queue if Customer & Address are found">
+                  Parse &amp; Add Job
+                </button>
+              </div>
+              <div class="quick-parse-status" id="quickParseStatus"></div>
+            </div>
+
             <form id="jobForm" onsubmit="handleAddJob(event)" class="form-grid" style="margin-bottom: 14px;">
               <div>
                 <label class="field-label" for="jobRequestNum">Request / WO #</label>
@@ -1436,6 +1463,7 @@
     };
 
     let mapPinTarget = null; // 'job' | null
+    let pendingParsedTechIds = null; // Optional tech IDs extracted by quick-paste parser
     let mapView = {
       scale: 1,
       panX: 0,
@@ -1772,9 +1800,9 @@
       // 5. Fallback regional center
       return {
         fullLabel: fullAddress,
-        shortLabel: fullAddress.length > 26 ? fullAddress.slice(0, 24) + '…' : fullAddress,
-        lat: 33.50,
-        lon: -84.00
+        shortLabel: fullAddress,
+        lat: 35.80,
+        lon: -86.30
       };
     }
 
@@ -1782,74 +1810,67 @@
       mapPinTarget = target;
       const banner = document.getElementById('pinModeBanner');
       const text = document.getElementById('pinModeText');
-      const svg = document.getElementById('territorySvg');
-      banner.style.display = 'flex';
-      text.textContent = 'PINNING JOB SITE: Click anywhere on the regional map below.';
-      if (svg) svg.classList.add('pinning-mode');
-      document.getElementById('territorySvg').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (banner && text) {
+        text.textContent = 'Click anywhere on the US map to drop a pin for the Job Site Address.';
+        banner.style.display = 'flex';
+      }
+      showToast('Click anywhere on the Territory Map to set the job coordinates.');
     }
 
     function cancelMapPinMode() {
       mapPinTarget = null;
-      const svg = document.getElementById('territorySvg');
-      if (svg) svg.classList.remove('pinning-mode');
-      document.getElementById('pinModeBanner').style.display = 'none';
+      const banner = document.getElementById('pinModeBanner');
+      if (banner) banner.style.display = 'none';
     }
 
-    function toggleMapFullscreen(forceState) {
-      const card = document.getElementById('territoryMapCard');
-      const btn = document.getElementById('mapFullscreenBtn');
-      if (!card || !btn) return;
-
-      const shouldBeFull = typeof forceState === 'boolean'
-        ? forceState
-        : !card.classList.contains('map-fullscreen');
-
-      if (shouldBeFull) {
-        card.classList.add('map-fullscreen');
-        btn.innerHTML = '✕ Exit Full Screen';
-        document.body.style.overflow = 'hidden';
-      } else {
-        card.classList.remove('map-fullscreen');
-        btn.innerHTML = '⛶ Full Screen';
-        document.body.style.overflow = '';
-        resetTerritoryMapZoom();
+    function handleMapClick(evt) {
+      if (mapView.dragMoved) {
+        mapView.dragMoved = false;
+        return;
       }
-    }
+      if (!mapPinTarget) return;
+      const svg = document.getElementById('territorySvg');
+      const rect = svg.getBoundingClientRect();
+      const rawPx = ((evt.clientX - rect.left) / rect.width) * 560;
+      const rawPy = ((evt.clientY - rect.top) / rect.height) * 440;
+      const px = (rawPx - mapView.panX) / mapView.scale;
+      const py = (rawPy - mapView.panY) / mapView.scale;
+      const { lat, lon } = svgToLatLon(px, py);
+      const nearest = findNearestCity(lat, lon);
+      const label = `Pinned near ${nearest.label} (${lat}°N, ${Math.abs(lon)}°W)`;
 
-    function clampMapPan() {
-      const maxPanX = 560 * (mapView.scale - 1) * 0.65;
-      const maxPanY = 440 * (mapView.scale - 1) * 0.65;
-      mapView.panX = Math.max(-maxPanX, Math.min(maxPanX, mapView.panX));
-      mapView.panY = Math.max(-maxPanY, Math.min(maxPanY, mapView.panY));
+      if (mapPinTarget === 'job') {
+        document.getElementById('jobLocLabel').value = label;
+      }
+      cancelMapPinMode();
+      showToast(`Pinned location: ${label}`);
     }
 
     function updateMapZoomUI() {
-      const label = document.getElementById('mapZoomLevelLabel');
-      if (label) {
-        label.textContent = `${Math.round(mapView.scale * 100)}%`;
+      const grp = document.getElementById('mapViewportGroup');
+      if (grp) {
+        grp.setAttribute('transform', `translate(${mapView.panX.toFixed(1)}, ${mapView.panY.toFixed(1)}) scale(${mapView.scale.toFixed(3)})`);
       }
-      const viewport = document.getElementById('mapViewportGroup');
-      if (viewport) {
-        viewport.setAttribute('transform', `translate(${mapView.panX.toFixed(1)}, ${mapView.panY.toFixed(1)}) scale(${mapView.scale.toFixed(3)})`);
+      const lbl = document.getElementById('mapZoomLevelLabel');
+      if (lbl) {
+        lbl.textContent = `${Math.round(mapView.scale * 100)}%`;
       }
     }
 
-    function zoomTerritoryMap(delta, anchorSvgX = 280, anchorSvgY = 220) {
+    function zoomTerritoryMap(delta, focusPx = 280, focusPy = 220) {
       const oldScale = mapView.scale;
       const newScale = Math.max(1, Math.min(5, Number((oldScale + delta).toFixed(2))));
       if (newScale === oldScale) return;
 
+      const worldX = (focusPx - mapView.panX) / oldScale;
+      const worldY = (focusPy - mapView.panY) / oldScale;
+      mapView.scale = newScale;
+      mapView.panX = focusPx - worldX * newScale;
+      mapView.panY = focusPy - worldY * newScale;
+
       if (newScale === 1) {
-        mapView.scale = 1;
         mapView.panX = 0;
         mapView.panY = 0;
-      } else {
-        const ratio = newScale / oldScale;
-        mapView.panX = anchorSvgX - (anchorSvgX - mapView.panX) * ratio;
-        mapView.panY = anchorSvgY - (anchorSvgY - mapView.panY) * ratio;
-        mapView.scale = newScale;
-        clampMapPan();
       }
       updateMapZoomUI();
     }
@@ -1863,16 +1884,16 @@
 
     function setupMapInteractions() {
       const svg = document.getElementById('territorySvg');
-      if (!svg || svg.dataset.bound === '1') return;
-      svg.dataset.bound = '1';
+      if (!svg || svg.dataset.zoomBound === '1') return;
+      svg.dataset.zoomBound = '1';
 
       svg.addEventListener('wheel', (evt) => {
         evt.preventDefault();
         const rect = svg.getBoundingClientRect();
-        const anchorX = ((evt.clientX - rect.left) / rect.width) * 560;
-        const anchorY = ((evt.clientY - rect.top) / rect.height) * 440;
+        const px = ((evt.clientX - rect.left) / rect.width) * 560;
+        const py = ((evt.clientY - rect.top) / rect.height) * 440;
         const step = evt.deltaY < 0 ? 0.3 : -0.3;
-        zoomTerritoryMap(step, anchorX, anchorY);
+        zoomTerritoryMap(step, px, py);
       }, { passive: false });
 
       svg.addEventListener('mousedown', (evt) => {
@@ -1883,69 +1904,55 @@
         mapView.startClientY = evt.clientY;
         mapView.startPanX = mapView.panX;
         mapView.startPanY = mapView.panY;
+        svg.classList.add('is-dragging');
       });
 
       window.addEventListener('mousemove', (evt) => {
         if (!mapView.isDragging) return;
         const rect = svg.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        const dxClient = evt.clientX - mapView.startClientX;
-        const dyClient = evt.clientY - mapView.startClientY;
-        if (Math.hypot(dxClient, dyClient) > 4) {
+        const dxSvg = ((evt.clientX - mapView.startClientX) / rect.width) * 560;
+        const dySvg = ((evt.clientY - mapView.startClientY) / rect.height) * 440;
+        if (Math.abs(dxSvg) > 3 || Math.abs(dySvg) > 3) {
           mapView.dragMoved = true;
         }
-        if (mapView.scale > 1 && mapView.dragMoved) {
-          mapView.panX = mapView.startPanX + (dxClient / rect.width) * 560;
-          mapView.panY = mapView.startPanY + (dyClient / rect.height) * 440;
-          clampMapPan();
+        if (mapView.scale > 1) {
+          mapView.panX = mapView.startPanX + dxSvg;
+          mapView.panY = mapView.startPanY + dySvg;
           updateMapZoomUI();
         }
       });
 
       window.addEventListener('mouseup', () => {
-        mapView.isDragging = false;
+        if (mapView.isDragging) {
+          mapView.isDragging = false;
+          svg.classList.remove('is-dragging');
+        }
       });
     }
-    function handleMapClick(evt) {
-      if (mapView.dragMoved) {
-        mapView.dragMoved = false;
-        return;
-      }
-      if (!mapPinTarget) return;
-      const svg = document.getElementById('territorySvg');
-      const rect = svg.getBoundingClientRect();
-      const scaleX = 560 / rect.width;
-      const scaleY = 440 / rect.height;
-      const rawClickX = (evt.clientX - rect.left) * scaleX;
-      const rawClickY = (evt.clientY - rect.top) * scaleY;
 
-      // Invert zoom & pan transform to map back to base SVG coordinates
-      const clickX = (rawClickX - mapView.panX) / mapView.scale;
-      const clickY = (rawClickY - mapView.panY) / mapView.scale;
-
-      const { lat, lon } = svgToLatLon(clickX, clickY);
-      const nearest = findNearestCity(lat, lon);
-
-      document.getElementById('jobLocLabel').value = nearest.label;
-      showToast(`Job City set to ${nearest.label}.`);
-
-      cancelMapPinMode();
+    function toggleMapFullscreen() {
+      const card = document.getElementById('territoryMapCard');
+      const btn = document.getElementById('mapFullscreenBtn');
+      if (!card || !btn) return;
+      const isFs = card.classList.toggle('map-fullscreen');
+      btn.textContent = isFs ? '✕ Exit Full Screen' : '⛶ Full Screen';
+      document.body.style.overflow = isFs ? 'hidden' : '';
     }
 
-    window.addEventListener('keydown', (evt) => {
+    document.addEventListener('keydown', (evt) => {
       if (evt.key === 'Escape') {
         const card = document.getElementById('territoryMapCard');
+        const btn = document.getElementById('mapFullscreenBtn');
         if (card && card.classList.contains('map-fullscreen')) {
-          toggleMapFullscreen(false);
-        }
-        if (mapPinTarget) {
-          cancelMapPinMode();
+          card.classList.remove('map-fullscreen');
+          if (btn) btn.textContent = '⛶ Full Screen';
+          document.body.style.overflow = '';
         }
       }
     });
 
     /* --------------------------------------------------------------------------
-       DISTANCE, TRAVEL MODE & DURATION HELPERS
+       DISTANCE & TRAVEL MODE HELPERS (HAVERSINE GREAT-CIRCLE MILES)
        -------------------------------------------------------------------------- */
     function haversineMiles(lat1, lon1, lat2, lon2) {
       const toRad = deg => (deg * Math.PI) / 180;
@@ -1961,22 +1968,22 @@
     }
 
     function calculateDispatchMiles(lat1, lon1, lat2, lon2) {
-      const straight = haversineMiles(lat1, lon1, lat2, lon2);
-      return Math.round(straight * (appState.roadFactor || 1.25));
+      const straightMiles = haversineMiles(lat1, lon1, lat2, lon2);
+      return Math.round(straightMiles * appState.roadFactor);
     }
 
-    function formatHours(hrs) {
-      const whole = Math.floor(hrs);
-      const mins = Math.round((hrs - whole) * 60);
-      if (mins === 0) return `${whole}h`;
-      return `${whole}h ${mins}m`;
+    function formatHours(hoursFloat) {
+      const totalMins = Math.round(hoursFloat * 60);
+      const h = Math.floor(totalMins / 60);
+      const m = totalMins % 60;
+      if (h === 0) return `${m}m`;
+      return m === 0 ? `${h}h` : `${h}h ${m}m`;
     }
 
     function evaluateTravelMode(miles) {
       const driveHours = miles / 58;
-      // Door-to-door flight: ~2.6 hrs airport/security/transfer + 460 mph flight speed
-      const flyHours = 2.6 + miles / 460;
-      const isFlyFaster = miles > 260 && flyHours < driveHours;
+      const flyHours = 3.25 + (miles / 475);
+      const isFlyFaster = miles >= 260 && flyHours < driveHours;
       return {
         mode: isFlyFaster ? 'Fly' : 'Drive',
         icon: isFlyFaster ? '✈️' : '🚗',
@@ -1984,80 +1991,359 @@
         flyHours,
         driveText: formatHours(driveHours),
         flyText: formatHours(flyHours),
-        bestText: formatHours(isFlyFaster ? flyHours : driveHours)
+        bestText: isFlyFaster ? formatHours(flyHours) : formatHours(driveHours)
       };
     }
 
     function getPriorityMeta(prio) {
-      switch (String(prio)) {
-        case '1': return { label: 'P1 Critical', badgeClass: 'badge-red' };
-        case '2': return { label: 'P2 Urgent', badgeClass: 'badge-amber' };
-        case '4': return { label: 'P4 Flexible', badgeClass: 'badge-slate' };
-        default:  return { label: 'P3 Standard', badgeClass: 'badge-blue' };
-      }
+      const p = String(prio || '3');
+      if (p === '1') return { label: 'P1 Critical', badgeClass: 'badge-red' };
+      if (p === '2') return { label: 'P2 Urgent', badgeClass: 'badge-amber' };
+      if (p === '4') return { label: 'P4 Flexible', badgeClass: 'badge-slate' };
+      return { label: 'P3 Standard', badgeClass: 'badge-blue' };
     }
 
     function getJobDayBreakdown(job) {
-      const workDays = Math.max(1, Number(job.workDays || job.days || 1));
+      const workDays = Math.max(1, Number(job.workDays !== undefined ? job.workDays : (job.days || 1)));
       const travelOutDays = Math.max(0, Number(job.travelOutDays || 0));
       const returnDays = Math.max(0, Number(job.returnDays || 0));
       const totalDays = travelOutDays + workDays + returnDays;
       return { workDays, travelOutDays, returnDays, totalDays };
     }
 
-    function getPhaseForOffset(job, dayOffset) {
-      const { workDays, travelOutDays, returnDays } = getJobDayBreakdown(job);
-      if (dayOffset < travelOutDays) {
+    function getPhaseForOffset(job, offset) {
+      const bd = getJobDayBreakdown(job);
+      if (offset < bd.travelOutDays) {
         return {
           type: 'travel_out',
-          badgeText: travelOutDays > 1 ? `Travel Out ${dayOffset + 1}/${travelOutDays}` : 'Travel Out'
+          label: 'Travel Out',
+          badgeText: `✈️/🚗 Travel Out (${offset + 1}/${bd.travelOutDays})`
         };
       }
-      const workIndex = dayOffset - travelOutDays;
-      if (workIndex < workDays) {
+      const workOffset = offset - bd.travelOutDays;
+      if (workOffset < bd.workDays) {
         return {
           type: 'work',
-          badgeText: `Work Day ${workIndex + 1}/${workDays}`
+          label: 'On-Site Work',
+          badgeText: `🔧 Work Day ${workOffset + 1}/${bd.workDays}`
         };
       }
-      const returnIndex = workIndex - workDays;
+      const retOffset = workOffset - bd.workDays;
       return {
         type: 'return_travel',
-        badgeText: returnDays > 1 ? `Return Travel ${returnIndex + 1}/${returnDays}` : 'Return Travel'
+        label: 'Return Travel',
+        badgeText: `🏠 Return Travel (${retOffset + 1}/${bd.returnDays})`
       };
-    }
-
-    function getFormattedWeekDates() {
-      const baseIso = appState.currentWeekKey || getCurrentMondayIso();
-      const [y, m, d] = baseIso.split('-').map(Number);
-      const out = [];
-      for (let i = 0; i < 5; i++) {
-        const dt = new Date(y, m - 1, d + i);
-        out.push(`${dt.getMonth() + 1}/${dt.getDate()}`);
-      }
-      return out;
-    }
-
-    /* --------------------------------------------------------------------------
-       JOB & TECHNICIAN MUTATIONS
-       -------------------------------------------------------------------------- */
-    function updateRoadFactor() {
-      const val = parseFloat(document.getElementById('roadFactorSelect').value);
-      appState.roadFactor = isNaN(val) ? 1.25 : val;
-      runAutoSchedule(false);
     }
 
     function toggleTechDay(techId, dayIdx) {
       const tech = appState.technicians.find(t => t.id === techId);
       if (!tech) return;
-      const idx = tech.availableDays.indexOf(dayIdx);
-      if (idx >= 0) {
-        tech.availableDays.splice(idx, 1);
+      if (tech.availableDays.includes(dayIdx)) {
+        tech.availableDays = tech.availableDays.filter(d => d !== dayIdx);
       } else {
         tech.availableDays.push(dayIdx);
         tech.availableDays.sort((a, b) => a - b);
       }
       runAutoSchedule(false);
+    }
+
+    function updateRoadFactor() {
+      appState.roadFactor = parseFloat(document.getElementById('roadFactorSelect').value) || 1.25;
+      runAutoSchedule(true);
+    }
+
+    function getFormattedWeekDates() {
+      const inputVal = document.getElementById('weekStartInput').value;
+      if (!inputVal) return ['', '', '', '', ''];
+      const [y, m, d] = inputVal.split('-').map(Number);
+      const baseDate = new Date(y, m - 1, d);
+      return [0, 1, 2, 3, 4].map(offset => {
+        const dt = new Date(baseDate);
+        dt.setDate(baseDate.getDate() + offset);
+        return `${dt.getMonth() + 1}/${dt.getDate()}`;
+      });
+    }
+
+    function clearQuickPaste() {
+      const box = document.getElementById('jobQuickPaste');
+      const status = document.getElementById('quickParseStatus');
+      if (box) box.value = '';
+      if (status) {
+        status.style.display = 'none';
+        status.textContent = '';
+      }
+      pendingParsedTechIds = null;
+    }
+
+    function wordNumberToDigit(token) {
+      const map = {
+        one: 1, a: 1, an: 1, single: 1,
+        two: 2, couple: 2,
+        three: 3,
+        four: 4,
+        five: 5
+      };
+      const lower = String(token || '').toLowerCase();
+      if (map[lower] !== undefined) return map[lower];
+      const num = parseInt(lower, 10);
+      return isNaN(num) ? null : num;
+    }
+
+    function parseJobDescriptionText(autoSubmitIfReady = false) {
+      const box = document.getElementById('jobQuickPaste');
+      const statusEl = document.getElementById('quickParseStatus');
+      if (!box) return;
+
+      const raw = box.value.trim();
+      if (!raw) {
+        showToast('Paste or type a job description first.');
+        return;
+      }
+
+      const normalized = raw.replace(/\r\n/g, '\n');
+      const lower = normalized.toLowerCase();
+      const filledFields = [];
+      let workingText = normalized;
+
+      // 1. Extract Request / WO / Ticket / SO / Case number
+      let reqNum = '';
+      const reqMatch = workingText.match(/\b((?:REQ|WO|SO|TKT|TICKET|CASE|SR|INC|JOB)[\s#:-]*[A-Z0-9-]{2,14})\b/i)
+        || workingText.match(/(?:request|work\s*order|ticket|case|order)\s*(?:#|no\.?|num(?:ber)?)?[\s:.-]+([A-Z0-9-]{3,14})\b/i);
+      if (reqMatch) {
+        reqNum = reqMatch[1].replace(/\s+/g, '').replace(/^#/, '');
+        document.getElementById('jobRequestNum').value = reqNum;
+        filledFields.push('Request #');
+      }
+
+      // 2. Extract Urgency / Priority (1=Critical, 2=Urgent, 3=Standard, 4=Flexible)
+      let detectedPrio = null;
+      if (/\b(p1|critical|emergency|line\s*down|system\s*down|machine\s*down|down\s*hard|outage|stoppage|immediate)\b/i.test(lower)) {
+        detectedPrio = '1';
+      } else if (/\b(p2|urgent|asap|high\s*priority|expedite|rush|hot\s*job|soon\s*as\s*possible)\b/i.test(lower)) {
+        detectedPrio = '2';
+      } else if (/\b(p4|low\s*priority|flexible|whenever|routine\s*pm|preventive|no\s*rush|non-urgent)\b/i.test(lower)) {
+        detectedPrio = '4';
+      } else if (/\b(p3|standard|normal\s*priority)\b/i.test(lower)) {
+        detectedPrio = '3';
+      }
+      if (detectedPrio) {
+        document.getElementById('jobPriority').value = detectedPrio;
+        filledFields.push('Urgency');
+      }
+
+      // 3. Extract Billing / Coverage (Warranty vs Customer Pay)
+      if (/\b(warranty|under\s*warranty|rma|manufacturer\s*defect|covered|no\s*charge|warr)\b/i.test(lower)) {
+        document.getElementById('jobBillingType').value = 'Warranty';
+        filledFields.push('Warranty');
+      } else if (/\b(customer\s*pay|billable|t\s*&\s*m|time\s*and\s*material|po\s*#|purchase\s*order|quoted|invoice)\b/i.test(lower)) {
+        document.getElementById('jobBillingType').value = 'Customer Pay';
+        filledFields.push('Customer Pay');
+      }
+
+      // 4. Extract Work Days, Travel Out Days & Return Travel Days
+      let workDays = null;
+      let travelOut = null;
+      let returnDays = null;
+
+      // Explicit travel out patterns
+      const outMatch = lower.match(/\b(one|two|1|2)\s*(?:extra\s*)?(?:travel|drive|fly|flight)\s*(?:out\s*)?days?\b/)
+        || lower.match(/\btravel\s*(?:out|in|before)\s*[:=-]?\s*(one|two|1|2)\s*days?\b/);
+      if (outMatch) {
+        const val = wordNumberToDigit(outMatch[1]);
+        if (val !== null) travelOut = Math.max(0, Math.min(2, val));
+      } else if (/\b(?:with|plus|\+|and)\s+(?:a\s+)?travel\s+day\b/.test(lower) || /\bflying\s+in\s+(?:the\s+)?day\s+before\b/.test(lower)) {
+        travelOut = 1;
+      }
+
+      // Explicit return travel patterns
+      const retMatch = lower.match(/\b(one|two|1|2)\s*(?:return|home|back)\s*(?:travel\s*)?days?\b/)
+        || lower.match(/\breturn\s*(?:travel)?\s*[:=-]?\s*(one|two|1|2)\s*days?\b/);
+      if (retMatch) {
+        const val = wordNumberToDigit(retMatch[1]);
+        if (val !== null) returnDays = Math.max(0, Math.min(2, val));
+      } else if (/\btravel\s+day\s+(?:before\s+and\s+after|each\s+way|both\s+ways)\b/.test(lower)) {
+        travelOut = travelOut ?? 1;
+        returnDays = 1;
+      }
+
+      // Work days patterns
+      const workMatch = lower.match(/\b(one|two|three|four|five|[1-5])[\s-]*(?:work|on[\s-]?site|service|field)?\s*days?\b/);
+      if (workMatch) {
+        const val = wordNumberToDigit(workMatch[1]);
+        if (val !== null && val >= 1 && val <= 5) {
+          workDays = val;
+        }
+      }
+
+      if (workDays !== null) {
+        document.getElementById('jobWorkDays').value = String(workDays);
+        filledFields.push(`${workDays}d Work`);
+      }
+      if (travelOut !== null) {
+        document.getElementById('jobTravelOutDays').value = String(travelOut);
+        filledFields.push(`${travelOut}d Travel Out`);
+      }
+      if (returnDays !== null) {
+        document.getElementById('jobReturnDays').value = String(returnDays);
+        filledFields.push(`${returnDays}d Return`);
+      }
+
+      // 5. Extract Technicians Needed & Specific Roster Techs (AH, JJ, JC, MT, GP)
+      let techsNeeded = null;
+      const techCountMatch = lower.match(/\b(one|two|three|four|five|[1-5])[\s-]*(?:techs?|technicians?|man\s*crew|person\s*crew|guys|engineers?)\b/);
+      if (techCountMatch) {
+        const val = wordNumberToDigit(techCountMatch[1]);
+        if (val !== null && val >= 1 && val <= 5) {
+          techsNeeded = val;
+        }
+      } else if (/\bfull\s*crew\b/.test(lower)) {
+        techsNeeded = 5;
+      }
+
+      const matchedTechs = [];
+      appState.technicians.forEach(t => {
+        const rx = new RegExp(`\\b${t.name}\\b`, 'i');
+        if (rx.test(workingText)) {
+          matchedTechs.push(t.id);
+        }
+      });
+
+      if (matchedTechs.length > 0) {
+        pendingParsedTechIds = matchedTechs;
+        if (!techsNeeded || matchedTechs.length > techsNeeded) {
+          techsNeeded = Math.min(5, matchedTechs.length);
+        }
+        const names = matchedTechs.map(id => appState.technicians.find(t => t.id === id)?.name).filter(Boolean);
+        filledFields.push(`Tech: ${names.join(', ')}`);
+      } else {
+        pendingParsedTechIds = null;
+      }
+
+      if (techsNeeded !== null) {
+        document.getElementById('jobTechsNeeded').value = String(techsNeeded);
+        filledFields.push(`${techsNeeded} Tech${techsNeeded > 1 ? 's' : ''}`);
+      }
+
+      // 6. Extract Start Day (Monday - Friday)
+      const dayPatterns = [
+        { idx: '0', rx: /\b(?:on|start(?:ing)?|for|this|next)?\s*(?:monday|mon)\b/i },
+        { idx: '1', rx: /\b(?:on|start(?:ing)?|for|this|next)?\s*(?:tuesday|tue|tues)\b/i },
+        { idx: '2', rx: /\b(?:on|start(?:ing)?|for|this|next)?\s*(?:wednesday|wed)\b/i },
+        { idx: '3', rx: /\b(?:on|start(?:ing)?|for|this|next)?\s*(?:thursday|thu|thur|thurs)\b/i },
+        { idx: '4', rx: /\b(?:on|start(?:ing)?|for|this|next)?\s*(?:friday|fri)\b/i }
+      ];
+      for (const dp of dayPatterns) {
+        if (dp.rx.test(lower)) {
+          document.getElementById('jobStartDay').value = dp.idx;
+          filledFields.push(`Start ${DAY_SHORT[Number(dp.idx)]}`);
+          break;
+        }
+      }
+
+      // 7. Extract Job Site Address (Street + City, ST + ZIP, or City, ST, or ZIP)
+      let extractedAddress = '';
+      // Pattern A: Street address + City, ST + optional ZIP
+      const fullStreetMatch = workingText.match(/\b(\d{1,6}\s+[A-Za-z0-9.\s#-]{2,40},\s*[A-Za-z\s.-]{2,28},\s*[A-Z]{2}(?:\s+\d{5}(?:-\d{4})?)?)\b/);
+      if (fullStreetMatch) {
+        extractedAddress = fullStreetMatch[1].trim();
+      }
+
+      // Pattern B: Labeled line like "Address: ..." or "Location: ..." or "Site: ..."
+      if (!extractedAddress) {
+        const labeledAddrMatch = workingText.match(/(?:^|\n)\s*(?:address|location|site|job\s*site|city)\s*:\s*([^\n]+)/i);
+        if (labeledAddrMatch) {
+          extractedAddress = labeledAddrMatch[1].trim();
+        }
+      }
+
+      // Pattern C: "City, ST 12345" or "City, ST"
+      if (!extractedAddress) {
+        const cityStateMatch = workingText.match(/\b([A-Z][a-zA-Z.-]+(?:\s+[A-Z][a-zA-Z.-]+){0,2},\s*[A-Z]{2}(?:\s+\d{5}(?:-\d{4})?)?)\b/);
+        if (cityStateMatch) {
+          extractedAddress = cityStateMatch[1].trim();
+        }
+      }
+
+      // Pattern D: Known city from ZONE_PRESETS mentioned in paragraph
+      if (!extractedAddress) {
+        for (const z of ZONE_PRESETS) {
+          if (lower.includes(z.label.toLowerCase())) {
+            extractedAddress = z.label;
+            break;
+          }
+        }
+      }
+
+      // Pattern E: 5-digit US ZIP code
+      if (!extractedAddress) {
+        const zipOnlyMatch = workingText.match(/\b(\d{5})(?:-\d{4})?\b/);
+        if (zipOnlyMatch && ZIP3_CENTERS[zipOnlyMatch[1].slice(0, 3)]) {
+          extractedAddress = `${ZIP3_CENTERS[zipOnlyMatch[1].slice(0, 3)].city} ${zipOnlyMatch[1]}`;
+        }
+      }
+
+      if (extractedAddress) {
+        document.getElementById('jobLocLabel').value = extractedAddress;
+        filledFields.push('Address');
+      }
+
+      // 8. Extract Job / Customer Name
+      let extractedTitle = '';
+      const labeledCustMatch = workingText.match(/(?:^|\n)\s*(?:customer|account|client|company|facility|subject|job)\s*:\s*([^\n]+)/i);
+      if (labeledCustMatch) {
+        extractedTitle = labeledCustMatch[1].trim();
+      } else {
+        // Strip request #, extracted address, and scheduling clauses to isolate customer/scope
+        let cleaned = workingText.split('\n')[0];
+        if (reqNum) {
+          cleaned = cleaned.replace(new RegExp(`(?:REQ|WO|SO|TKT|TICKET|CASE|SR|INC|JOB)[\\s#:-]*${reqNum.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')}`, 'i'), '');
+        }
+        if (extractedAddress) {
+          cleaned = cleaned.replace(extractedAddress, '');
+        }
+        cleaned = cleaned
+          .replace(/\b(?:at|in|located\s+at)\s*,?\s*$/i, '')
+          .replace(/\s*[—–-]\s*(?:urgent|critical|emergency|warranty|customer\s*pay|\d+\s*tech|\d+\s*work|\d+\s*day).*$/i, '')
+          .replace(/,\s*(?:urgent|critical|emergency|warranty|customer\s*pay|\d+\s*tech|\d+\s*work|\d+\s*day).*$/i, '')
+          .replace(/^[\s,:-]+|[\s,:-]+$/g, '')
+          .trim();
+
+        if (cleaned.length >= 3) {
+          extractedTitle = cleaned.slice(0, 72);
+        }
+      }
+
+      if (extractedTitle) {
+        document.getElementById('jobTitle').value = extractedTitle;
+        filledFields.push('Customer/Job');
+      }
+
+      // Show parse feedback summary
+      const missing = [];
+      if (!document.getElementById('jobTitle').value.trim()) missing.push('Job / Customer Name');
+      if (!document.getElementById('jobLocLabel').value.trim()) missing.push('Job Site Address');
+
+      if (statusEl) {
+        statusEl.style.display = 'block';
+        if (missing.length === 0) {
+          statusEl.style.color = '#065f46';
+          statusEl.textContent = `✓ Extracted ${filledFields.length} field(s): ${filledFields.join(', ')}.`;
+        } else {
+          statusEl.style.color = '#92400e';
+          statusEl.textContent = `Filled ${filledFields.length} field(s) (${filledFields.join(', ') || 'none'}) — please enter: ${missing.join(' & ')}.`;
+        }
+      }
+
+      if (autoSubmitIfReady && missing.length === 0) {
+        const fakeEvt = { preventDefault: () => {} };
+        handleAddJob(fakeEvt);
+        clearQuickPaste();
+      } else {
+        showToast(missing.length === 0
+          ? 'Form auto-filled! Review fields below and click + Add Job to Queue.'
+          : `Auto-filled ${filledFields.length} field(s). Please fill in ${missing.join(' & ')}.`);
+      }
     }
 
     function handleAddJob(evt) {
@@ -2081,6 +2367,14 @@
         return;
       }
 
+      const assignedTechIds = Array(techsNeeded).fill('auto');
+      if (Array.isArray(pendingParsedTechIds) && pendingParsedTechIds.length > 0) {
+        for (let i = 0; i < Math.min(techsNeeded, pendingParsedTechIds.length); i++) {
+          assignedTechIds[i] = pendingParsedTechIds[i];
+        }
+      }
+      pendingParsedTechIds = null;
+
       const resolved = resolveAddressCoordinates(rawLoc);
       const newJob = {
         id: `job_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
@@ -2092,7 +2386,7 @@
         returnDays,
         days: totalDays,
         techsNeeded,
-        assignedTechIds: Array(techsNeeded).fill('auto'),
+        assignedTechIds,
         billingType,
         fixedStartDay: startDayRaw === 'auto' ? 'auto' : parseInt(startDayRaw, 10),
         locationLabel: resolved.fullLabel,
@@ -2881,396 +3175,356 @@
        -------------------------------------------------------------------------- */
     function copyDispatchSummary() {
       const dayHeaders = getFormattedWeekDates();
+      const weekLabel = appState.currentWeekKey || document.getElementById('weekStartInput')?.value || '';
       const scheduledJobIds = new Set(appState.schedule.map(s => s.jobId));
       let lines = [
-        'WEEKLY FIELD DISPATCH & ROUTE PLAN',
+        `WEEKLY FIELD DISPATCH SCHEDULE — Week of ${weekLabel} (${dayHeaders[0]} – ${dayHeaders[4]})`,
         `Scheduled: ${scheduledJobIds.size}/${appState.jobs.length} jobs (${appState.schedule.length} tech dispatches) | Total Travel: ${appState.schedule.reduce((s, x) => s + x.dispatchMiles, 0)} mi`,
         '--------------------------------------------------'
       ];
 
-      for (let day = 0; day < 5; day++) {
-        lines.push(`\n${DAY_NAMES[day].toUpperCase()} (${dayHeaders[day]}):`);
-        const activeToday = appState.schedule.filter(s => day >= s.startDay && day <= s.endDay);
+      for (let d = 0; d < 5; d++) {
+        lines.push(`\n${DAY_NAMES[d].toUpperCase()} (${dayHeaders[d]}):`);
+        const activeToday = appState.schedule.filter(s => d >= s.startDay && d <= s.endDay);
+        const offTechs = appState.technicians.filter(t => !t.availableDays.includes(d));
+
         if (activeToday.length === 0) {
-          lines.push('  - No dispatches scheduled');
+          lines.push('  • No active dispatches');
         } else {
           activeToday.forEach(s => {
             const tech = appState.technicians.find(t => t.id === s.techId);
             const job = appState.jobs.find(j => j.id === s.jobId);
-            const dayOffset = day - s.startDay;
-            const dayProg = dayOffset + 1;
-            const phase = getPhaseForOffset(job, dayOffset);
+            if (!tech || !job) return;
+            const phase = getPhaseForOffset(job, d - s.startDay);
             const travel = s.travelEval || evaluateTravelMode(s.dispatchMiles);
-            const prioMeta = getPriorityMeta(job.priority);
-            const billingType = job.billingType === 'Warranty' ? 'Warranty' : 'Customer Pay';
-            const reqPrefix = job.requestNumber ? `[#${job.requestNumber}] ` : '';
-            const travelNote = phase.type === 'travel_out'
-              ? `${phase.badgeText} — ${travel.icon} ${travel.mode} (${travel.bestText}), ${s.dispatchMiles} mi from ${s.originLabel}`
-              : phase.type === 'return_travel'
-                ? `${phase.badgeText} — ${travel.icon} ${travel.mode} (${travel.bestText}) back to ${tech.locationLabel}`
-                : (dayProg === 1
-                  ? `${phase.badgeText} — ${travel.icon} ${travel.mode} (${travel.bestText}), ${s.dispatchMiles} mi from ${s.originLabel}`
-                  : `${phase.badgeText} — Continuing on-site`);
-            lines.push(`  • ${tech.name} → ${reqPrefix}${job.title} [${billingType} | ${prioMeta.label}] @ ${job.locationLabel} [Day ${dayProg}/${s.daysCount}] (${travelNote})`);
+            const reqText = job.requestNumber ? `[#${job.requestNumber}] ` : '';
+            lines.push(`  • ${tech.name} → ${reqText}${job.title} (${job.shortLocation}) | ${phase.label} | ${travel.mode} ${s.dispatchMiles} mi`);
           });
+        }
+
+        if (offTechs.length > 0) {
+          lines.push(`  • PTO / Off Shift: ${offTechs.map(t => t.name).join(', ')}`);
         }
       }
 
-      if (appState.unscheduled.length > 0) {
-        lines.push('\nUNSCHEDULED / NEEDS CAPACITY:');
-        appState.unscheduled.forEach(u => {
-          lines.push(`  ! ${u.job.title} (${u.job.days}d): ${u.reason}`);
-        });
-      }
-
-      const text = lines.join('\n');
       const tempArea = document.createElement('textarea');
-      tempArea.value = text;
+      tempArea.value = lines.join('\n');
+      tempArea.style.position = 'fixed';
+      tempArea.style.opacity = '0';
       document.body.appendChild(tempArea);
       tempArea.select();
       document.execCommand('copy');
       document.body.removeChild(tempArea);
 
-      showToast('Weekly dispatch summary copied to clipboard!');
+      showToast(`Schedule for week of ${weekLabel} copied to clipboard!`);
     }
 
-    async function pullLatestVersion() {
-      // Save current state & create a recovery snapshot before reloading
-      saveState(true);
-      writeSafeStorage(`${STORAGE_KEY}_pre_update_backup`, readSafeStorage(STORAGE_KEY) || '');
-
-      if (window.location.protocol === 'file:') {
-        showToast('Work saved! Because you are opening a local file (file://), use Export Backup before replacing index.html.');
-        return;
-      }
-
-      showToast('Work saved! Pulling latest version...');
-      try {
-        const baseUrl = window.location.href.split('?')[0].split('#')[0];
-        const freshUrl = `${baseUrl}?v=${Date.now()}`;
-        const response = await fetch(freshUrl, { cache: 'no-store' });
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
-        }
-        window.location.replace(freshUrl);
-      } catch (err) {
-        window.location.reload();
-      }
+    /* --------------------------------------------------------------------------
+       MULTI-WEEK HISTORY, STORAGE & BACKUP
+       -------------------------------------------------------------------------- */
+    function getMondayIso(dateObj = new Date()) {
+      const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      const day = d.getDay();
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const dayNum = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${dayNum}`;
     }
 
-    function writeSafeStorage(key, value) {
-      let wrote = false;
-      try {
-        localStorage.setItem(key, value);
-        wrote = true;
-      } catch (e) {}
-      try {
-        sessionStorage.setItem(key, value);
-        wrote = true;
-      } catch (e) {}
-      try {
-        if (key === STORAGE_KEY) {
-          window.name = 'FD_STATE:' + value;
-          wrote = true;
-        }
-      } catch (e) {}
-      return wrote;
+    function normalizeToMondayIso(rawStr) {
+      if (!rawStr) return getMondayIso();
+      const parts = rawStr.split('-').map(Number);
+      if (parts.length !== 3 || parts.some(isNaN)) return getMondayIso();
+      return getMondayIso(new Date(parts[0], parts[1] - 1, parts[2]));
     }
 
-    function readSafeStorage(key) {
-      try {
-        const v = localStorage.getItem(key);
-        if (v) return v;
-      } catch (e) {}
-      try {
-        const v = sessionStorage.getItem(key);
-        if (v) return v;
-      } catch (e) {}
-      try {
-        if (key === STORAGE_KEY && typeof window.name === 'string' && window.name.startsWith('FD_STATE:')) {
-          return window.name.slice('FD_STATE:'.length);
-        }
-      } catch (e) {}
-      return null;
+    function cloneDefaultTechsWithShifts(prevTechs) {
+      const defaults = getDefaultTechnicians();
+      if (!Array.isArray(prevTechs)) return defaults;
+      return defaults.map(def => {
+        const match = prevTechs.find(p => p.id === def.id);
+        return match && Array.isArray(match.availableDays)
+          ? { ...def, availableDays: [...match.availableDays] }
+          : def;
+      });
     }
 
-    function manualSaveWork() {
-      const result = saveState(true);
-      if (result.ok) {
-        const weekCount = Object.keys(appState.weeks || {}).length;
-        const jobCount = appState.jobs.length;
-        const modeNote = result.persistent ? 'browser storage' : 'session memory (also click Export Backup for permanent file)';
-        showToast(`Saved to ${modeNote}! (${jobCount} job${jobCount === 1 ? '' : 's'} • ${weekCount} week${weekCount === 1 ? '' : 's'}).`);
-      } else {
-        exportBackupJSON();
-        showToast('Browser storage blocked — downloaded JSON backup file directly to your computer!');
-      }
-    }
-
-    function exportBackupJSON() {
-      saveState(true);
-      const exportPayload = {
-        version: 2,
-        exportedAt: new Date().toISOString(),
-        roadFactor: appState.roadFactor,
-        currentWeekKey: appState.currentWeekKey,
-        weeks: appState.weeks
-      };
-      const dataStr = JSON.stringify(exportPayload, null, 2);
-      const blob = new Blob([dataStr], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `field-dispatch-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Exported full multi-week JSON backup file.');
-    }
-
-    function importBackupJSON(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        try {
-          const parsed = JSON.parse(e.target.result);
-          if (parsed && parsed.weeks && typeof parsed.weeks === 'object') {
-            appState.roadFactor = parsed.roadFactor || 1.25;
-            appState.weeks = parsed.weeks;
-            document.getElementById('roadFactorSelect').value = String(appState.roadFactor);
-            const targetWeek = parsed.currentWeekKey || Object.keys(parsed.weeks).sort().pop() || getCurrentMondayIso();
-            activateWeek(targetWeek, false);
-            saveState(true);
-            showToast(`Restored ${Object.keys(parsed.weeks).length} saved week(s) successfully!`);
-          } else if (Array.isArray(parsed.technicians) && Array.isArray(parsed.jobs)) {
-            const targetWeek = appState.currentWeekKey || getCurrentMondayIso();
-            appState.roadFactor = parsed.roadFactor || 1.25;
-            document.getElementById('roadFactorSelect').value = String(appState.roadFactor);
-            appState.weeks[targetWeek] = {
-              technicians: parsed.technicians,
-              jobs: parsed.jobs,
-              schedule: parsed.schedule || [],
-              unscheduled: parsed.unscheduled || []
-            };
-            activateWeek(targetWeek, false);
-            saveState(true);
-            showToast('Restored dispatch roster & jobs into current week!');
-          } else {
-            showToast('Invalid dispatch JSON file.');
-          }
-        } catch (err) {
-          showToast('Could not parse JSON file.');
-        }
-      };
-      reader.readAsText(file);
-      event.target.value = '';
-    }
-
-    function saveState(updateBadge = false) {
-      if (!appState.currentWeekKey) {
-        appState.currentWeekKey = getCurrentMondayIso();
-      }
+    function snapshotCurrentWeekToMap() {
+      if (!appState.currentWeekKey) return;
       appState.weeks[appState.currentWeekKey] = {
         technicians: JSON.parse(JSON.stringify(appState.technicians)),
         jobs: JSON.parse(JSON.stringify(appState.jobs)),
         schedule: JSON.parse(JSON.stringify(appState.schedule)),
         unscheduled: JSON.parse(JSON.stringify(appState.unscheduled))
       };
-      const payload = {
-        roadFactor: appState.roadFactor,
-        currentWeekKey: appState.currentWeekKey,
-        weeks: appState.weeks
-      };
-      const serialized = JSON.stringify(payload);
-      renderSavedWeeksDropdown();
+    }
 
-      let persistent = false;
-      try {
-        localStorage.setItem(STORAGE_KEY, serialized);
-        persistent = true;
-      } catch (e) {}
-
-      const anyWritten = persistent || writeSafeStorage(STORAGE_KEY, serialized);
-
-      const saveLabel = document.getElementById('manualSaveLabel');
-      if (saveLabel && anyWritten) {
-        const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        saveLabel.textContent = updateBadge ? `Saved (${nowStr})` : `Save Work`;
+    function loadWeekFromMap(weekKey, carryTechShifts = true) {
+      const normalizedKey = normalizeToMondayIso(weekKey);
+      if (appState.currentWeekKey && appState.currentWeekKey !== normalizedKey) {
+        snapshotCurrentWeekToMap();
       }
-      return { ok: anyWritten, persistent };
-    }
 
-    function normalizeMondayIso(dateStr) {
-      if (!dateStr) return getCurrentMondayIso();
-      const [y, m, d] = dateStr.split('-').map(Number);
-      const dt = new Date(y, m - 1, d);
-      const day = dt.getDay();
-      const diff = dt.getDate() - day + (day === 0 ? -6 : 1);
-      dt.setDate(diff);
-      const yyyy = dt.getFullYear();
-      const mm = String(dt.getMonth() + 1).padStart(2, '0');
-      const dd = String(dt.getDate()).padStart(2, '0');
-      return `${yyyy}-${mm}-${dd}`;
-    }
+      const prevTechs = appState.technicians.length ? appState.technicians : getDefaultTechnicians();
+      appState.currentWeekKey = normalizedKey;
 
-    function getCurrentMondayIso() {
-      const today = new Date();
-      const day = today.getDay();
-      const diff = today.getDate() - day + (day === 0 ? -6 : 1);
-      const monday = new Date(today.getFullYear(), today.getMonth(), diff);
-      const yyyy = monday.getFullYear();
-      const mm = String(monday.getMonth() + 1).padStart(2, '0');
-      const dd = String(monday.getDate()).padStart(2, '0');
-      return `${yyyy}-${mm}-${dd}`;
-    }
-
-    function activateWeek(weekIso, notify = false) {
-      const mondayIso = normalizeMondayIso(weekIso);
-      appState.currentWeekKey = mondayIso;
       const inputEl = document.getElementById('weekStartInput');
-      if (inputEl) inputEl.value = mondayIso;
+      if (inputEl) inputEl.value = normalizedKey;
 
-      if (appState.weeks[mondayIso]) {
-        const w = appState.weeks[mondayIso];
-        appState.technicians = Array.isArray(w.technicians) && w.technicians.length === 5
-          ? JSON.parse(JSON.stringify(w.technicians))
-          : getDefaultTechnicians();
-        appState.jobs = Array.isArray(w.jobs) ? JSON.parse(JSON.stringify(w.jobs)) : [];
+      const existing = appState.weeks[normalizedKey];
+      if (existing) {
+        appState.technicians = cloneDefaultTechsWithShifts(existing.technicians);
+        appState.jobs = Array.isArray(existing.jobs) ? JSON.parse(JSON.stringify(existing.jobs)) : [];
       } else {
-        // Carry over fixed technician roster (resetting to default Mon-Fri shifts for new week) with an empty job queue
-        appState.technicians = getDefaultTechnicians();
+        appState.technicians = carryTechShifts ? cloneDefaultTechsWithShifts(prevTechs) : getDefaultTechnicians();
         appState.jobs = [];
       }
-
       runAutoSchedule(false);
-      if (notify) {
-        showToast(`Viewing week of ${mondayIso}.`);
-      }
     }
 
     function handleWeekChange(rawDate) {
       if (!rawDate) return;
-      saveState();
-      activateWeek(rawDate, true);
+      const mondayKey = normalizeToMondayIso(rawDate);
+      loadWeekFromMap(mondayKey, true);
+      showToast(`Loaded week of ${mondayKey}`);
     }
 
-    function shiftWeek(dayDelta) {
-      const current = appState.currentWeekKey || getCurrentMondayIso();
-      const [y, m, d] = current.split('-').map(Number);
-      const dt = new Date(y, m - 1, d + dayDelta);
-      const yyyy = dt.getFullYear();
-      const mm = String(dt.getMonth() + 1).padStart(2, '0');
-      const dd = String(dt.getDate()).padStart(2, '0');
-      handleWeekChange(`${yyyy}-${mm}-${dd}`);
+    function shiftWeek(deltaDays) {
+      const cur = appState.currentWeekKey || getMondayIso();
+      const [y, m, d] = cur.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() + deltaDays);
+      const nextKey = getMondayIso(dt);
+      loadWeekFromMap(nextKey, true);
+      showToast(`Switched to week of ${nextKey}`);
     }
 
     function copyJobsFromPreviousWeek() {
-      const current = appState.currentWeekKey || getCurrentMondayIso();
-      const [y, m, d] = current.split('-').map(Number);
-      const prevDt = new Date(y, m - 1, d - 7);
-      const prevIso = `${prevDt.getFullYear()}-${String(prevDt.getMonth() + 1).padStart(2, '0')}-${String(prevDt.getDate()).padStart(2, '0')}`;
-      const prevWeek = appState.weeks[prevIso];
+      const cur = appState.currentWeekKey || getMondayIso();
+      const [y, m, d] = cur.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() - 7);
+      const prevKey = getMondayIso(dt);
+      const prevWeek = appState.weeks[prevKey];
 
       if (!prevWeek || !Array.isArray(prevWeek.jobs) || prevWeek.jobs.length === 0) {
-        showToast(`No saved jobs found in previous week (${prevIso}).`);
+        showToast(`No saved jobs found in previous week (${prevKey}).`);
         return;
       }
 
       const cloned = prevWeek.jobs.map((j, idx) => ({
         ...JSON.parse(JSON.stringify(j)),
-        id: `job_${Date.now()}_${idx}`
+        id: `job_${Date.now()}_${idx}_${Math.floor(Math.random() * 1000)}`
       }));
       appState.jobs.push(...cloned);
       runAutoSchedule(false);
-      showToast(`Copied ${cloned.length} job${cloned.length === 1 ? '' : 's'} from week of ${prevIso}.`);
+      showToast(`Copied ${cloned.length} job(s) from week of ${prevKey}.`);
     }
 
     function renderSavedWeeksDropdown() {
-      const select = document.getElementById('savedWeeksSelect');
-      if (!select) return;
+      const sel = document.getElementById('savedWeeksSelect');
+      if (!sel) return;
+      const keys = new Set(Object.keys(appState.weeks || {}));
+      if (appState.currentWeekKey) keys.add(appState.currentWeekKey);
 
-      const keys = Object.keys(appState.weeks).sort((a, b) => b.localeCompare(a));
-      if (!keys.includes(appState.currentWeekKey) && appState.currentWeekKey) {
-        keys.unshift(appState.currentWeekKey);
-      }
-
-      select.innerHTML = keys.map(k => {
-        const w = appState.weeks[k];
-        const jobCnt = w && Array.isArray(w.jobs) ? w.jobs.length : 0;
-        const selected = k === appState.currentWeekKey ? 'selected' : '';
-        return `<option value="${escapeHtml(k)}" ${selected}>Saved: ${escapeHtml(k)} (${jobCnt} job${jobCnt === 1 ? '' : 's'})</option>`;
+      const sorted = Array.from(keys).sort((a, b) => b.localeCompare(a));
+      sel.innerHTML = sorted.map(k => {
+        const jobCount = k === appState.currentWeekKey
+          ? appState.jobs.length
+          : (appState.weeks[k]?.jobs?.length || 0);
+        return `<option value="${k}" ${k === appState.currentWeekKey ? 'selected' : ''}>Week ${k} (${jobCount} jobs)</option>`;
       }).join('');
     }
 
-    function loadState() {
+    function writeSafeStorage(key, valueStr) {
       try {
-        let raw = readSafeStorage(STORAGE_KEY);
-        if (!raw) {
-          raw = readSafeStorage(`${STORAGE_KEY}_pre_update_backup`);
-        }
-        if (!raw) return false;
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
-          appState.roadFactor = parsed.roadFactor || 1.25;
-          document.getElementById('roadFactorSelect').value = String(appState.roadFactor);
-
-          if (parsed.weeks && typeof parsed.weeks === 'object') {
-            appState.weeks = parsed.weeks;
-            const targetWeek = parsed.currentWeekKey || getCurrentMondayIso();
-            activateWeek(targetWeek, false);
-            return true;
-          } else if (Array.isArray(parsed.technicians) && parsed.technicians.length === 5 && Array.isArray(parsed.jobs)) {
-            const mondayIso = getCurrentMondayIso();
-            appState.weeks[mondayIso] = {
-              technicians: parsed.technicians,
-              jobs: parsed.jobs,
-              schedule: parsed.schedule || [],
-              unscheduled: parsed.unscheduled || []
-            };
-            activateWeek(mondayIso, false);
-            return true;
+        window.localStorage.setItem(key, valueStr);
+        return 'localStorage';
+      } catch (e1) {
+        try {
+          window.sessionStorage.setItem(key, valueStr);
+          return 'sessionStorage';
+        } catch (e2) {
+          try {
+            window.name = valueStr;
+            return 'windowName';
+          } catch (e3) {
+            return null;
           }
         }
-      } catch (e) {
+      }
+    }
+
+    function readSafeStorage(key) {
+      try {
+        const v = window.localStorage.getItem(key);
+        if (v) return v;
+      } catch (e1) {}
+      try {
+        const v = window.sessionStorage.getItem(key);
+        if (v) return v;
+      } catch (e2) {}
+      try {
+        if (window.name && window.name.startsWith('{')) return window.name;
+      } catch (e3) {}
+      return null;
+    }
+
+    function saveState(explicitNotify = false) {
+      snapshotCurrentWeekToMap();
+      const payload = JSON.stringify({
+        version: 2,
+        roadFactor: appState.roadFactor,
+        currentWeekKey: appState.currentWeekKey,
+        weeks: appState.weeks
+      });
+      const tier = writeSafeStorage(STORAGE_KEY, payload);
+      if (tier) {
+        const lbl = document.getElementById('manualSaveLabel');
+        if (lbl) {
+          const nowStr = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+          lbl.textContent = `Saved (${nowStr})`;
+        }
+        if (explicitNotify) {
+          showToast(`All weeks saved to browser storage (${tier}).`);
+        }
+        return true;
+      } else {
+        if (explicitNotify) {
+          showToast('Browser storage blocked — downloading JSON backup file instead.');
+          exportBackupJSON();
+        }
         return false;
+      }
+    }
+
+    function manualSaveWork() {
+      saveState(true);
+    }
+
+    function loadSavedState() {
+      const raw = readSafeStorage(STORAGE_KEY);
+      if (!raw) return false;
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return false;
+        appState.roadFactor = Number(parsed.roadFactor) || 1.25;
+        const rfSel = document.getElementById('roadFactorSelect');
+        if (rfSel) rfSel.value = String(appState.roadFactor);
+
+        if (parsed.weeks && typeof parsed.weeks === 'object') {
+          appState.weeks = parsed.weeks;
+          const targetWeek = parsed.currentWeekKey || Object.keys(parsed.weeks)[0] || getMondayIso();
+          loadWeekFromMap(targetWeek, false);
+          return true;
+        }
+      } catch (e) {
+        console.warn('Could not parse saved state:', e);
       }
       return false;
     }
 
-    function setDefaultMondayDate() {
-      const iso = getCurrentMondayIso();
-      appState.currentWeekKey = iso;
-      document.getElementById('weekStartInput').value = iso;
+    function exportBackupJSON() {
+      snapshotCurrentWeekToMap();
+      const payload = JSON.stringify({
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        roadFactor: appState.roadFactor,
+        currentWeekKey: appState.currentWeekKey,
+        weeks: appState.weeks
+      }, null, 2);
+
+      const blob = new Blob([payload], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `field-dispatch-backup-${dateStamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Downloaded multi-week JSON backup file.');
+    }
+
+    function importBackupJSON(evt) {
+      const file = evt.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed.weeks && typeof parsed.weeks === 'object') {
+            appState.roadFactor = Number(parsed.roadFactor) || 1.25;
+            const rfSel = document.getElementById('roadFactorSelect');
+            if (rfSel) rfSel.value = String(appState.roadFactor);
+            appState.weeks = parsed.weeks;
+            const startWeek = parsed.currentWeekKey || Object.keys(parsed.weeks)[0] || getMondayIso();
+            loadWeekFromMap(startWeek, false);
+            saveState(false);
+            showToast(`Restored ${Object.keys(parsed.weeks).length} saved week(s) from backup!`);
+          } else if (Array.isArray(parsed.jobs)) {
+            appState.technicians = cloneDefaultTechsWithShifts(parsed.technicians);
+            appState.jobs = parsed.jobs;
+            runAutoSchedule(false);
+            showToast('Restored legacy single-week JSON backup!');
+          } else {
+            showToast('Invalid backup file format.');
+          }
+        } catch (err) {
+          showToast('Error reading JSON backup file.');
+        } finally {
+          evt.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function pullLatestVersion() {
+      saveState(false);
+      showToast('Work saved! Reloading latest version...');
+      setTimeout(() => {
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set('v', String(Date.now()));
+          window.location.replace(url.toString());
+        } catch (e) {
+          window.location.reload();
+        }
+      }, 450);
     }
 
     function escapeHtml(str) {
-      return String(str || '')
+      return String(str ?? '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     let toastTimer = null;
     function showToast(msg) {
-      const el = document.getElementById('toastBox');
-      el.textContent = msg;
-      el.classList.add('show');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+      const box = document.getElementById('toastBox');
+      if (!box) return;
+      box.textContent = msg;
+      box.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.remove('show');
+      }, 3200);
     }
 
-    /* --------------------------------------------------------------------------
-       INITIALIZATION
-       -------------------------------------------------------------------------- */
-    window.addEventListener('DOMContentLoaded', () => {
+    window.onload = function () {
       populateZoneDropdowns();
-      setDefaultMondayDate();
-      const restored = loadState();
-      if (!restored) {
-        activateWeek(getCurrentMondayIso(), false);
+      const loaded = loadSavedState();
+      if (!loaded) {
+        appState.technicians = getDefaultTechnicians();
+        loadWeekFromMap(getMondayIso(), false);
       }
-    });
+    };
   </script>
 </body>
 </html>
