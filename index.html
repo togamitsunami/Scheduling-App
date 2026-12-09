@@ -2587,6 +2587,21 @@
       runAutoSchedule(false);
     }
 
+    function updateJobBillingType(jobId, newBillingVal) {
+      const job = appState.jobs.find(j => j.id === jobId);
+      if (!job) return;
+      if (newBillingVal) {
+        job.billingType = newBillingVal === 'Warranty' ? 'Warranty' : 'Customer Pay';
+      } else {
+        job.billingType = job.billingType === 'Warranty' ? 'Customer Pay' : 'Warranty';
+      }
+      saveState();
+      renderJobList();
+      renderWeeklyCalendar();
+      renderDayByDayBreakdown();
+      showToast(`Updated "${job.title}" to ${job.billingType}.`);
+    }
+
     function updateJobAssignedTech(jobId, slotIdx, techIdVal) {
       const job = appState.jobs.find(j => j.id === jobId);
       if (!job) return;
@@ -3046,6 +3061,7 @@
         const assignedTechIds = Array.isArray(job.assignedTechIds) ? job.assignedTechIds : Array(techsNeeded).fill('auto');
         const assignedStartDays = Array.isArray(job.assignedStartDays) ? job.assignedStartDays : Array(techsNeeded).fill(job.fixedStartDay !== undefined ? job.fixedStartDay : 'auto');
         const assignedWorkDays = Array.isArray(job.assignedWorkDays) ? job.assignedWorkDays : Array(techsNeeded).fill(bd.workDays);
+        const billingType = job.billingType === 'Warranty' ? 'Warranty' : 'Customer Pay';
 
         const assignedSummary = isScheduled
           ? dispatches.map(d => {
@@ -3098,6 +3114,7 @@
                 <span class="badge badge-slate" style="font-weight:800;">J${idx + 1}</span>
                 ${job.requestNumber ? `<span class="badge badge-blue">#${escapeHtml(job.requestNumber)}</span>` : ''}
                 <span class="badge ${prioMeta.badgeClass}">${prioMeta.label}</span>
+                <button type="button" class="badge ${billingType === 'Warranty' ? 'badge-purple' : 'badge-amber'}" style="cursor:pointer;" onclick="updateJobBillingType('${job.id}')" title="Click to toggle Customer Pay / Warranty">${escapeHtml(billingType)} &#8644;</button>
                 <span class="badge ${isScheduled ? 'badge-green' : 'badge-red'}">${isScheduled ? `&#10003; ${escapeHtml(assignedSummary)}` : '&#9888; Unscheduled'}</span>
               </div>
               <button type="button" class="btn-danger-ghost" onclick="removeJob('${job.id}')" title="Remove job">&#10005;</button>
@@ -3108,7 +3125,7 @@
               &#128205; ${escapeHtml(job.locationLabel)} &bull; <strong>${bd.totalDays}d total</strong> (${bd.workDays}d Work${bd.travelOutDays ? ` + ${bd.travelOutDays}d Out` : ''}${bd.returnDays ? ` + ${bd.returnDays}d Ret` : ''})
             </div>
 
-            <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; width:100%; margin-top:2px;">
+            <div style="display:grid; grid-template-columns:repeat(5, 1fr); gap:4px; width:100%; margin-top:2px;">
               <select onchange="updateJobDurations('${job.id}', 'workDays', this.value)" style="padding:3px 4px; font-size:0.7rem;" title="Work Days">
                 ${[1, 2, 3, 4, 5].map(d => `<option value="${d}" ${bd.workDays === d ? 'selected' : ''}>${d}d Work</option>`).join('')}
               </select>
@@ -3120,6 +3137,10 @@
               </select>
               <select onchange="updateJobTechsNeeded('${job.id}', this.value)" style="padding:3px 4px; font-size:0.7rem;" title="Techs Needed">
                 ${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${techsNeeded === n ? 'selected' : ''}>${n} Tech${n > 1 ? 's' : ''}</option>`).join('')}
+              </select>
+              <select onchange="updateJobBillingType('${job.id}', this.value)" style="padding:3px 4px; font-size:0.7rem;" title="Billing / Coverage">
+                <option value="Customer Pay" ${billingType === 'Customer Pay' ? 'selected' : ''}>Customer Pay</option>
+                <option value="Warranty" ${billingType === 'Warranty' ? 'selected' : ''}>Warranty</option>
               </select>
             </div>
 
@@ -3270,6 +3291,8 @@
             const crewTag = disp.crewTotal > 1 ? ` &bull; Crew ${disp.crewIndex}/${disp.crewTotal}` : '';
             const chainTag = disp.isChainedFromPriorJob ? ' &#128279;' : '';
             const reqTag = job && job.requestNumber ? `#${escapeHtml(job.requestNumber)} ` : '';
+            const billingType = job && job.billingType === 'Warranty' ? 'Warranty' : 'Customer Pay';
+            const billingShort = billingType === 'Warranty' ? 'Warranty' : 'Cust Pay';
 
             const phaseBreakdown = [
               bd.travelOutDays > 0 ? `${bd.travelOutDays}d Out` : '',
@@ -3280,7 +3303,10 @@
             cellsHtml += `
               <td colspan="${span}">
                 <div class="job-block" style="background:${tech.color};">
-                  <div class="job-block-title">${reqTag}${escapeHtml(job ? job.title : 'Service Job')}${chainTag}</div>
+                  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:4px; margin-bottom:3px;">
+                    <div class="job-block-title" style="margin-bottom:0;">${reqTag}${escapeHtml(job ? job.title : 'Service Job')}${chainTag}</div>
+                    <span style="background:rgba(15,23,42,0.28); border:1px solid rgba(255,255,255,0.28); padding:1px 5px; border-radius:4px; font-size:0.64rem; font-weight:800; white-space:nowrap; flex-shrink:0;">${billingShort}</span>
+                  </div>
                   <div class="job-block-mid">
                     <span>&#128205; ${escapeHtml(job ? job.shortLocation : '')}${crewTag}</span>
                     <span>${travelIcon} ${disp.travelEval ? disp.travelEval.shortLabel : `${disp.dispatchMiles} mi`}</span>
@@ -3641,15 +3667,16 @@
             const bd = job ? getJobDayBreakdown(job, slotIdx) : { workDays: disp.daysCount, travelOutDays: 0, returnDays: 0, totalDays: disp.daysCount };
             const span = disp.daysCount;
             const reqPrefix = job && job.requestNumber ? `[#${job.requestNumber}] ` : '';
+            const billingLabel = job && job.billingType === 'Warranty' ? 'Warranty' : 'Customer Pay';
             const phaseSummary = Array.from({ length: span }, (_, off) => `${DAY_SHORT[day + off]}: ${getPhaseForOffset(bd, off)}`).join(' | ');
 
             for (let k = 0; k < span; k++) {
-              tsvCells.push(`${reqPrefix}${job ? job.title : ''} @ ${job ? job.shortLocation : ''} (${getPhaseForOffset(bd, k)})`);
+              tsvCells.push(`${reqPrefix}${job ? job.title : ''} [${billingLabel}] @ ${job ? job.shortLocation : ''} (${getPhaseForOffset(bd, k)})`);
             }
 
             htmlCells += `
               <td colspan="${span}" style="border:1px solid #cbd5e1; padding:6px 8px; background:${tech.color}; color:#ffffff; vertical-align:top;">
-                <div style="font-weight:700;">${escapeHtml(reqPrefix + (job ? job.title : 'Job'))}</div>
+                <div style="font-weight:700;">${escapeHtml(reqPrefix + (job ? job.title : 'Job'))} <span style="font-size:10px; font-weight:600; opacity:0.92;">(${escapeHtml(billingLabel)})</span></div>
                 <div style="font-size:11px;">${escapeHtml(job ? job.shortLocation : '')} &bull; ${disp.travelEval.label}</div>
                 <div style="font-size:10px; margin-top:3px; opacity:0.95;">${escapeHtml(phaseSummary)}</div>
               </td>
