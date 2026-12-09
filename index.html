@@ -1254,90 +1254,58 @@
     const SAFETY_BACKUP_KEY = 'fieldDispatch_safetyBackup_v1';
 
     const MAP_BOUNDS = {
-      minLon: -106.5,
-      maxLon: -67.0,
-      minLat: 24.5,
-      maxLat: 49.5,
+      minLon: -107.0,
+      maxLon: -66.8,
+      minLat: 24.4,
+      maxLat: 49.4,
       width: 820,
       height: 500
     };
 
-    const US_EAST_COASTLINE = [
-      [-105.0, 49.0], [-97.2, 49.0], [-95.1, 49.3], [-92.0, 48.3], [-89.5, 48.0],
-      [-87.5, 46.8], [-84.8, 46.5], [-84.0, 45.8], [-82.5, 45.2], [-82.4, 43.0],
-      [-83.1, 42.3], [-82.6, 41.7], [-80.5, 42.0], [-79.0, 42.9], [-76.2, 43.6],
-      [-74.8, 45.0], [-71.5, 45.0], [-71.0, 45.3], [-69.2, 47.4], [-67.8, 47.0],
-      [-67.0, 44.8], [-68.9, 44.3], [-70.3, 43.6], [-70.8, 42.8], [-70.0, 41.7],
-      [-71.4, 41.5], [-73.9, 40.6],
-      [-74.0, 39.5], [-75.1, 38.8], [-75.6, 37.9], [-76.0, 37.0], [-76.4, 38.9],
-      [-75.5, 35.8], [-76.5, 34.7], [-78.0, 33.9], [-79.9, 32.8], [-81.1, 32.0],
-      [-81.4, 30.7], [-80.1, 26.8], [-80.3, 25.3], [-81.1, 25.2], [-81.8, 26.5],
-      [-82.7, 27.8], [-82.8, 29.0], [-84.2, 30.0], [-85.5, 29.7], [-87.3, 30.3],
-      [-88.8, 30.4], [-89.2, 29.1], [-90.5, 29.2], [-92.0, 29.6], [-93.8, 29.7],
-      [-95.0, 29.3], [-96.9, 28.0], [-97.2, 26.0], [-99.1, 26.4], [-100.1, 28.2],
-      [-101.4, 29.8], [-103.2, 29.0], [-105.0, 30.6], [-106.5, 31.8], [-105.0, 49.0]
+    // Detailed individual state polygons with identical shared border vertices so zero gaps appear between neighbors
+    const US_STATE_POLYGONS = [
+      { abbr: 'ND', lx: -100.3, ly: 47.4, pts: [[-104.05,49.00],[-97.23,49.00],[-96.56,45.94],[-104.05,45.94]] },
+      { abbr: 'SD', lx: -100.2, ly: 44.4, pts: [[-104.05,45.94],[-96.56,45.94],[-96.45,43.50],[-96.58,42.50],[-98.48,43.00],[-104.05,43.00]] },
+      { abbr: 'NE', lx: -99.6, ly: 41.5, pts: [[-104.05,43.00],[-98.48,43.00],[-96.58,42.50],[-95.85,40.60],[-95.77,40.58],[-95.31,40.00],[-102.05,40.00],[-102.05,41.00],[-104.05,41.00]] },
+      { abbr: 'KS', lx: -98.3, ly: 38.5, pts: [[-102.05,40.00],[-95.31,40.00],[-94.61,39.10],[-94.62,37.00],[-102.04,37.00]] },
+      { abbr: 'OK', lx: -97.5, ly: 35.5, pts: [[-103.00,37.00],[-102.04,37.00],[-94.62,37.00],[-94.62,36.50],[-94.43,35.39],[-94.49,33.64],[-96.90,33.85],[-98.50,34.15],[-100.00,34.56],[-100.00,36.50],[-103.00,36.50]] },
+      { abbr: 'TX', lx: -99.2, ly: 31.3, pts: [[-103.04,36.50],[-103.00,36.50],[-100.00,36.50],[-100.00,34.56],[-98.50,34.15],[-96.90,33.85],[-94.49,33.64],[-94.04,33.02],[-94.04,31.99],[-93.84,29.72],[-94.80,29.45],[-95.35,28.95],[-96.85,28.10],[-97.37,27.30],[-97.15,25.96],[-98.20,26.06],[-99.13,26.45],[-99.53,27.50],[-100.11,28.20],[-101.42,29.78],[-102.35,29.85],[-103.20,29.00],[-104.68,30.65],[-106.53,31.78],[-106.53,32.00],[-103.04,32.00]] },
+      { abbr: 'MN', lx: -94.3, ly: 46.2, pts: [[-97.23,49.00],[-95.15,49.38],[-94.60,48.70],[-92.05,48.25],[-89.55,48.00],[-92.10,46.78],[-92.88,45.55],[-92.75,44.75],[-91.22,43.50],[-96.45,43.50],[-96.56,45.94]] },
+      { abbr: 'IA', lx: -93.4, ly: 42.0, pts: [[-96.45,43.50],[-91.22,43.50],[-90.64,42.51],[-90.16,42.05],[-90.35,41.55],[-91.05,41.40],[-91.37,40.38],[-91.73,40.61],[-95.77,40.58],[-95.85,40.60],[-96.58,42.50]] },
+      { abbr: 'MO', lx: -92.5, ly: 38.4, pts: [[-95.77,40.58],[-91.73,40.61],[-91.37,40.38],[-90.15,38.85],[-89.52,37.00],[-89.13,36.98],[-89.53,36.50],[-89.73,35.99],[-90.38,36.00],[-90.15,36.50],[-94.62,36.50],[-94.62,37.00],[-94.61,39.10],[-95.31,40.00]] },
+      { abbr: 'AR', lx: -92.4, ly: 34.8, pts: [[-94.62,36.50],[-90.15,36.50],[-90.38,36.00],[-89.73,35.99],[-90.18,35.12],[-90.31,35.00],[-90.58,34.65],[-91.07,33.90],[-91.16,33.00],[-94.04,33.02],[-94.49,33.64],[-94.43,35.39]] },
+      { abbr: 'LA', lx: -92.0, ly: 31.1, pts: [[-94.04,33.02],[-91.16,33.00],[-91.05,32.00],[-91.64,31.00],[-89.75,31.00],[-89.62,30.20],[-89.15,29.20],[-89.40,28.95],[-90.65,29.15],[-91.95,29.55],[-93.84,29.72],[-94.04,31.99]] },
+      { abbr: 'WI', lx: -89.8, ly: 44.5, pts: [[-92.10,46.78],[-90.40,46.60],[-88.15,45.95],[-87.65,45.10],[-87.35,45.20],[-87.75,44.45],[-87.85,42.49],[-90.64,42.51],[-91.22,43.50],[-92.75,44.75],[-92.88,45.55]] },
+      { abbr: 'IL', lx: -89.2, ly: 40.0, pts: [[-90.64,42.51],[-87.85,42.49],[-87.52,41.75],[-87.53,39.35],[-88.05,38.15],[-88.45,37.40],[-89.13,36.98],[-89.52,37.00],[-90.15,38.85],[-91.37,40.38],[-91.05,41.40],[-90.35,41.55],[-90.16,42.05]] },
+      { abbr: 'MI', lx: -84.6, ly: 43.3, pts: [[-86.82,41.76],[-84.81,41.70],[-83.45,41.73],[-83.12,42.33],[-82.42,43.00],[-82.65,44.05],[-83.45,44.05],[-83.90,43.65],[-83.35,45.10],[-84.75,45.78],[-85.55,45.20],[-86.25,44.50],[-86.45,43.35]] },
+      { abbr: 'IN', lx: -86.2, ly: 39.9, pts: [[-87.52,41.75],[-86.82,41.76],[-84.81,41.70],[-84.82,38.78],[-85.75,38.28],[-86.80,37.95],[-87.90,37.80],[-88.05,38.15],[-87.53,39.35]] },
+      { abbr: 'OH', lx: -82.8, ly: 40.3, pts: [[-84.81,41.70],[-83.45,41.73],[-82.70,41.50],[-81.68,41.52],[-80.52,41.98],[-80.52,40.64],[-80.75,39.70],[-82.15,38.85],[-82.58,38.42],[-84.20,39.10],[-84.82,38.78]] },
+      { abbr: 'KY', lx: -85.3, ly: 37.5, pts: [[-89.53,36.50],[-89.13,36.98],[-88.45,37.40],[-87.90,37.80],[-86.80,37.95],[-85.75,38.28],[-84.82,38.78],[-84.20,39.10],[-82.58,38.42],[-81.97,37.54],[-82.90,36.95],[-83.68,36.60],[-88.06,36.68],[-88.06,36.50]] },
+      { abbr: 'TN', lx: -86.3, ly: 35.8, pts: [[-90.18,35.12],[-89.73,35.99],[-89.53,36.50],[-88.06,36.50],[-88.06,36.68],[-83.68,36.60],[-81.68,36.59],[-82.65,35.80],[-84.32,35.00],[-85.61,35.00],[-88.20,35.00],[-90.31,35.00]] },
+      { abbr: 'MS', lx: -89.6, ly: 32.7, pts: [[-90.31,35.00],[-88.20,35.00],[-88.47,30.35],[-89.55,30.25],[-89.62,30.20],[-89.75,31.00],[-91.64,31.00],[-91.05,32.00],[-91.16,33.00],[-91.07,33.90],[-90.58,34.65]] },
+      { abbr: 'AL', lx: -86.8, ly: 32.8, pts: [[-88.20,35.00],[-85.61,35.00],[-85.18,32.85],[-85.00,32.25],[-85.00,31.00],[-87.52,30.99],[-87.52,30.28],[-88.47,30.35]] },
+      { abbr: 'GA', lx: -83.4, ly: 32.6, pts: [[-85.61,35.00],[-84.32,35.00],[-83.11,35.00],[-82.05,33.50],[-81.12,32.05],[-81.44,30.71],[-82.22,30.57],[-82.22,30.71],[-84.86,30.71],[-85.00,31.00],[-85.00,32.25],[-85.18,32.85]] },
+      { abbr: 'FL', lx: -81.6, ly: 28.1, pts: [[-87.52,30.99],[-85.00,31.00],[-84.86,30.71],[-82.22,30.71],[-81.44,30.71],[-81.05,29.20],[-80.55,28.10],[-80.05,26.75],[-80.25,25.35],[-81.12,25.18],[-81.82,26.45],[-82.65,27.65],[-82.78,28.85],[-84.15,30.08],[-85.55,29.68],[-87.52,30.28]] },
+      { abbr: 'SC', lx: -80.9, ly: 33.9, pts: [[-83.11,35.00],[-82.40,35.18],[-81.05,35.15],[-80.95,34.80],[-79.68,34.80],[-78.54,33.85],[-79.90,32.78],[-81.12,32.05],[-82.05,33.50]] },
+      { abbr: 'NC', lx: -79.4, ly: 35.6, pts: [[-84.32,35.00],[-82.65,35.80],[-81.68,36.59],[-75.85,36.55],[-75.50,35.55],[-76.45,34.65],[-77.95,33.86],[-78.54,33.85],[-79.68,34.80],[-80.95,34.80],[-81.05,35.15],[-82.40,35.18],[-83.11,35.00]] },
+      { abbr: 'VA', lx: -78.8, ly: 37.5, pts: [[-83.68,36.60],[-82.90,36.95],[-81.97,37.54],[-80.52,37.45],[-79.55,38.45],[-78.35,39.46],[-77.72,39.32],[-77.04,38.89],[-76.30,38.00],[-76.00,36.90],[-75.85,36.55],[-81.68,36.59]] },
+      { abbr: 'WV', lx: -80.6, ly: 38.6, pts: [[-82.58,38.42],[-82.15,38.85],[-80.75,39.70],[-80.52,40.64],[-80.52,39.72],[-79.48,39.72],[-79.48,39.20],[-77.72,39.32],[-78.35,39.46],[-79.55,38.45],[-80.52,37.45],[-81.97,37.54]] },
+      { abbr: 'MD', lx: -76.8, ly: 39.2, pts: [[-79.48,39.72],[-75.79,39.72],[-75.70,38.46],[-76.05,38.00],[-76.45,38.95],[-77.04,38.89],[-77.72,39.32],[-79.48,39.20]] },
+      { abbr: 'DE', lx: -75.4, ly: 39.0, pts: [[-75.79,39.72],[-75.45,39.83],[-75.55,39.60],[-75.05,38.46],[-75.70,38.46]] },
+      { abbr: 'PA', lx: -77.6, ly: 40.9, pts: [[-80.52,41.98],[-79.76,42.00],[-75.36,42.00],[-74.69,41.36],[-75.14,40.00],[-75.55,39.60],[-75.45,39.83],[-75.79,39.72],[-79.48,39.72],[-80.52,39.72],[-80.52,40.64]] },
+      { abbr: 'NJ', lx: -74.5, ly: 40.1, pts: [[-74.69,41.36],[-73.90,41.00],[-74.00,40.45],[-74.40,39.35],[-74.92,38.94],[-75.55,39.60],[-75.14,40.00]] },
+      { abbr: 'NY', lx: -75.5, ly: 42.9, pts: [[-79.76,42.00],[-78.90,42.88],[-76.25,43.62],[-74.85,45.00],[-73.34,45.01],[-73.45,43.60],[-73.50,42.74],[-73.50,42.05],[-73.65,41.00],[-73.90,41.00],[-74.69,41.36],[-75.36,42.00]] },
+      { abbr: 'CT', lx: -72.7, ly: 41.6, pts: [[-73.50,42.05],[-71.80,42.02],[-71.80,41.32],[-73.65,41.00]] },
+      { abbr: 'RI', lx: -71.5, ly: 41.7, pts: [[-71.80,42.02],[-71.38,42.02],[-71.15,41.48],[-71.80,41.32]] },
+      { abbr: 'MA', lx: -71.8, ly: 42.3, pts: [[-73.50,42.74],[-72.46,42.73],[-70.82,42.88],[-70.65,42.35],[-70.00,41.68],[-71.15,41.48],[-71.38,42.02],[-71.80,42.02],[-73.50,42.05]] },
+      { abbr: 'VT', lx: -72.6, ly: 44.0, pts: [[-73.34,45.01],[-71.50,45.01],[-72.05,44.30],[-72.46,42.73],[-73.50,42.74],[-73.45,43.60]] },
+      { abbr: 'NH', lx: -71.5, ly: 43.6, pts: [[-71.50,45.01],[-71.08,45.30],[-70.71,43.07],[-70.82,42.88],[-72.46,42.73],[-72.05,44.30]] },
+      { abbr: 'ME', lx: -69.2, ly: 45.2, pts: [[-71.08,45.30],[-69.22,47.45],[-67.79,47.05],[-66.98,44.82],[-68.90,44.30],[-70.25,43.65],[-70.71,43.07]] }
     ];
 
     const LAKE_MICHIGAN_POLY = [
-      [-87.6, 41.8], [-87.9, 43.0], [-87.5, 44.5], [-86.9, 45.8], [-85.5, 45.8],
-      [-86.2, 44.5], [-86.5, 43.0], [-86.8, 41.8], [-87.6, 41.8]
-    ];
-
-    const US_STATE_BORDERS = [
-      // ND / SD / NE / KS / OK / TX tier
-      [[-104.0, 45.9], [-96.6, 45.9]],
-      [[-104.0, 43.0], [-96.4, 43.0]],
-      [[-104.0, 40.0], [-95.3, 40.0]],
-      [[-103.0, 37.0], [-94.6, 37.0]],
-      [[-103.0, 36.5], [-100.0, 36.5], [-100.0, 34.5], [-94.5, 33.6]],
-      [[-105.0, 49.0], [-104.0, 41.0], [-102.0, 41.0], [-102.0, 37.0], [-103.0, 37.0], [-103.0, 32.0], [-106.5, 32.0]],
-      // MN / IA / MO / AR / LA
-      [[-97.2, 49.0], [-96.6, 45.9], [-96.4, 43.5], [-91.2, 43.5]],
-      [[-96.4, 43.0], [-95.8, 40.6], [-91.4, 40.6]],
-      [[-95.3, 40.0], [-94.6, 37.0], [-94.6, 36.5], [-90.1, 36.5]],
-      [[-94.6, 36.5], [-94.5, 33.6], [-94.0, 33.0], [-91.2, 33.0]],
-      [[-94.0, 33.0], [-93.8, 29.7]],
-      // Mississippi River line (MN/WI, IA/IL, MO/IL, MO/KY/TN, AR/MS, LA/MS)
-      [[-92.8, 44.8], [-91.2, 43.5], [-90.2, 41.8], [-91.4, 40.6], [-90.1, 38.6], [-89.2, 37.0], [-90.1, 36.5], [-91.2, 33.0], [-91.6, 31.0], [-89.6, 30.2]],
-      // WI / IL / MI / IN / OH / KY / TN / MS / AL
-      [[-90.6, 42.5], [-87.8, 42.5]],
-      [[-87.5, 41.8], [-87.5, 37.8]],
-      [[-84.8, 41.7], [-84.8, 38.8]],
-      [[-88.1, 37.8], [-85.8, 38.3], [-84.8, 38.8], [-82.6, 38.4]],
-      [[-89.5, 36.5], [-81.7, 36.6]],
-      [[-88.2, 35.0], [-85.6, 35.0]],
-      [[-88.2, 35.0], [-88.4, 30.4]],
-      [[-85.6, 35.0], [-85.1, 32.8], [-85.0, 31.0], [-87.5, 30.3]],
-      // GA / FL / SC / NC / VA / WV / PA / NY / New England
-      [[-85.0, 31.0], [-81.4, 30.7]],
-      [[-84.3, 35.0], [-83.1, 35.0], [-81.1, 32.0]],
-      [[-84.3, 35.0], [-81.7, 36.6], [-75.8, 36.5]],
-      [[-81.7, 36.6], [-80.5, 37.5], [-79.5, 39.2], [-77.5, 39.3], [-76.3, 38.0]],
-      [[-82.6, 38.4], [-80.5, 40.6], [-79.5, 39.7]],
-      [[-80.5, 42.0], [-80.5, 39.7], [-75.8, 39.7], [-75.1, 40.0], [-74.7, 41.4]],
-      [[-79.8, 42.0], [-75.1, 42.0], [-73.5, 41.0]],
-      [[-73.5, 41.0], [-73.3, 45.0]],
-      [[-72.5, 45.0], [-72.5, 42.7], [-71.8, 42.0], [-71.8, 41.3]],
-      [[-71.5, 45.0], [-71.0, 42.8]]
-    ];
-
-    const STATE_ABBR_LABELS = [
-      { abbr: 'ND', lon: -100.3, lat: 47.4 }, { abbr: 'SD', lon: -100.2, lat: 44.4 },
-      { abbr: 'NE', lon: -99.6, lat: 41.5 }, { abbr: 'KS', lon: -98.3, lat: 38.5 },
-      { abbr: 'OK', lon: -97.5, lat: 35.5 }, { abbr: 'TX', lon: -99.2, lat: 31.5 },
-      { abbr: 'MN', lon: -94.3, lat: 46.2 }, { abbr: 'IA', lon: -93.5, lat: 42.0 },
-      { abbr: 'MO', lon: -92.5, lat: 38.4 }, { abbr: 'AR', lon: -92.4, lat: 34.8 },
-      { abbr: 'LA', lon: -92.0, lat: 31.1 }, { abbr: 'WI', lon: -89.8, lat: 44.5 },
-      { abbr: 'IL', lon: -89.2, lat: 40.0 }, { abbr: 'MI', lon: -84.6, lat: 43.4 },
-      { abbr: 'IN', lon: -86.2, lat: 39.9 }, { abbr: 'OH', lon: -82.8, lat: 40.3 },
-      { abbr: 'KY', lon: -85.3, lat: 37.5 }, { abbr: 'TN', lon: -86.3, lat: 35.8 },
-      { abbr: 'MS', lon: -89.6, lat: 32.7 }, { abbr: 'AL', lon: -86.8, lat: 32.8 },
-      { abbr: 'GA', lon: -83.4, lat: 32.6 }, { abbr: 'FL', lon: -81.6, lat: 28.2 },
-      { abbr: 'SC', lon: -80.9, lat: 33.9 }, { abbr: 'NC', lon: -79.4, lat: 35.5 },
-      { abbr: 'VA', lon: -78.8, lat: 37.5 }, { abbr: 'WV', lon: -80.6, lat: 38.6 },
-      { abbr: 'PA', lon: -77.6, lat: 40.9 }, { abbr: 'NY', lon: -75.5, lat: 42.9 },
-      { abbr: 'ME', lon: -69.2, lat: 45.2 }, { abbr: 'VT', lon: -72.6, lat: 44.0 },
-      { abbr: 'NH', lon: -71.5, lat: 43.6 }, { abbr: 'MA', lon: -71.8, lat: 42.2 }
+      [-87.65, 41.76], [-87.92, 43.00], [-87.55, 44.50], [-86.95, 45.80], [-85.55, 45.78],
+      [-86.25, 44.50], [-86.45, 43.35], [-86.82, 41.76]
     ];
 
     // Built-in US East-of-Rockies City & Hub Database (lat, lon)
@@ -1574,18 +1542,60 @@
     let pinModeActive = false;
     let mapView = { scale: 1, tx: 0, ty: 0, isDragging: false, dragStartX: 0, dragStartY: 0, didDrag: false };
 
+    // Conic/Albers-inspired aspect-corrected projection so state shapes & proportions match real US geography
+    const PROJ_REF_LAT = 37.5;
+    const PROJ_REF_LON = -86.8;
+    const PROJ_COS_LAT = Math.cos((PROJ_REF_LAT * Math.PI) / 180);
+
     function latLonToSvg(lat, lon) {
-      const xRatio = (lon - MAP_BOUNDS.minLon) / (MAP_BOUNDS.maxLon - MAP_BOUNDS.minLon);
-      const yRatio = (MAP_BOUNDS.maxLat - lat) / (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat);
+      const latRad = (lat * Math.PI) / 180;
+      const dLon = lon - PROJ_REF_LON;
+      const dLat = lat - PROJ_REF_LAT;
+      // Gentle meridian convergence + cos(lat) horizontal scaling for true state aspect ratio
+      const convergence = 0.78 + 0.22 * (Math.cos(latRad) / PROJ_COS_LAT);
+      const projX = dLon * PROJ_COS_LAT * convergence;
+      const projY = dLat + 0.0022 * dLon * dLon;
+
+      const minProjX = (-106.8 - PROJ_REF_LON) * PROJ_COS_LAT * 0.96;
+      const maxProjX = (-66.8 - PROJ_REF_LON) * PROJ_COS_LAT * 0.96;
+      const minProjY = 24.3 - PROJ_REF_LAT;
+      const maxProjY = 49.6 - PROJ_REF_LAT;
+
+      const scaleX = (MAP_BOUNDS.width - 28) / (maxProjX - minProjX);
+      const scaleY = (MAP_BOUNDS.height - 24) / (maxProjY - minProjY);
+      const uniformScale = Math.min(scaleX, scaleY);
+
+      const contentW = (maxProjX - minProjX) * uniformScale;
+      const contentH = (maxProjY - minProjY) * uniformScale;
+      const offsetX = (MAP_BOUNDS.width - contentW) / 2;
+      const offsetY = (MAP_BOUNDS.height - contentH) / 2;
+
       return {
-        x: Math.max(8, Math.min(MAP_BOUNDS.width - 8, xRatio * MAP_BOUNDS.width)),
-        y: Math.max(8, Math.min(MAP_BOUNDS.height - 8, yRatio * MAP_BOUNDS.height))
+        x: offsetX + (projX - minProjX) * uniformScale,
+        y: offsetY + (maxProjY - projY) * uniformScale
       };
     }
 
     function svgToLatLon(svgX, svgY) {
-      const lon = MAP_BOUNDS.minLon + (svgX / MAP_BOUNDS.width) * (MAP_BOUNDS.maxLon - MAP_BOUNDS.minLon);
-      const lat = MAP_BOUNDS.maxLat - (svgY / MAP_BOUNDS.height) * (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat);
+      const minProjX = (-106.8 - PROJ_REF_LON) * PROJ_COS_LAT * 0.96;
+      const maxProjX = (-66.8 - PROJ_REF_LON) * PROJ_COS_LAT * 0.96;
+      const minProjY = 24.3 - PROJ_REF_LAT;
+      const maxProjY = 49.6 - PROJ_REF_LAT;
+
+      const scaleX = (MAP_BOUNDS.width - 28) / (maxProjX - minProjX);
+      const scaleY = (MAP_BOUNDS.height - 24) / (maxProjY - minProjY);
+      const uniformScale = Math.min(scaleX, scaleY);
+
+      const contentW = (maxProjX - minProjX) * uniformScale;
+      const contentH = (maxProjY - minProjY) * uniformScale;
+      const offsetX = (MAP_BOUNDS.width - contentW) / 2;
+      const offsetY = (MAP_BOUNDS.height - contentH) / 2;
+
+      const projX = minProjX + (svgX - offsetX) / uniformScale;
+      const projY = maxProjY - (svgY - offsetY) / uniformScale;
+      const lon = PROJ_REF_LON + projX / (PROJ_COS_LAT * 0.96);
+      const dLon = lon - PROJ_REF_LON;
+      const lat = PROJ_REF_LAT + projY - 0.0022 * dLon * dLon;
       return { lat: Number(lat.toFixed(4)), lon: Number(lon.toFixed(4)) };
     }
 
@@ -2942,45 +2952,44 @@
 
       const elements = [];
 
-      // Subtle latitude/longitude grid lines
-      for (let lon = -105; lon <= -70; lon += 5) {
-        const p1 = latLonToSvg(MAP_BOUNDS.maxLat, lon);
-        const p2 = latLonToSvg(MAP_BOUNDS.minLat, lon);
-        elements.push(`<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="#cbd5e1" stroke-width="0.9" />`);
+      // Subtle latitude/longitude graticule curves
+      for (let lon = -105; lon <= -65; lon += 5) {
+        const arcPts = [];
+        for (let lat = 24; lat <= 50; lat += 2) {
+          const p = latLonToSvg(lat, lon);
+          arcPts.push(`${p.x.toFixed(1)},${p.y.toFixed(1)}`);
+        }
+        elements.push(`<polyline points="${arcPts.join(' ')}" fill="none" stroke="#dbe5f0" stroke-width="0.8" />`);
       }
-      for (let lat = 25; lat <= 48; lat += 4) {
-        const p1 = latLonToSvg(lat, MAP_BOUNDS.minLon);
-        const p2 = latLonToSvg(lat, MAP_BOUNDS.maxLon);
-        elements.push(`<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="#cbd5e1" stroke-width="0.9" />`);
+      for (let lat = 25; lat <= 49; lat += 4) {
+        const arcPts = [];
+        for (let lon = -107; lon <= -66; lon += 2) {
+          const p = latLonToSvg(lat, lon);
+          arcPts.push(`${p.x.toFixed(1)},${p.y.toFixed(1)}`);
+        }
+        elements.push(`<polyline points="${arcPts.join(' ')}" fill="none" stroke="#dbe5f0" stroke-width="0.8" />`);
       }
 
-      // US East-of-Rockies landmass polygon
-      const landPoints = US_EAST_COASTLINE.map(([lon, lat]) => {
-        const pt = latLonToSvg(lat, lon);
-        return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
-      }).join(' ');
-      elements.push(`<polygon points="${landPoints}" fill="#ffffff" stroke="#475569" stroke-width="1.6" stroke-linejoin="round" />`);
+      // Individual state polygons with crisp borders and realistic proportions
+      US_STATE_POLYGONS.forEach(st => {
+        const polyPts = st.pts.map(([lon, lat]) => {
+          const pt = latLonToSvg(lat, lon);
+          return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
+        }).join(' ');
+        elements.push(`<polygon points="${polyPts}" fill="#ffffff" stroke="#94a3b8" stroke-width="1.15" stroke-linejoin="round" />`);
+      });
 
-      // Lake Michigan cutout
+      // Lake Michigan water body
       const lakePoints = LAKE_MICHIGAN_POLY.map(([lon, lat]) => {
         const pt = latLonToSvg(lat, lon);
         return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
       }).join(' ');
       elements.push(`<polygon points="${lakePoints}" fill="#dbeafe" stroke="#93c5fd" stroke-width="1" />`);
 
-      // State boundary lines
-      US_STATE_BORDERS.forEach(line => {
-        const pts = line.map(([lon, lat]) => {
-          const pt = latLonToSvg(lat, lon);
-          return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
-        }).join(' ');
-        elements.push(`<polyline points="${pts}" fill="none" stroke="#cbd5e1" stroke-width="1.1" stroke-linejoin="round" />`);
-      });
-
       // State abbreviation labels
-      STATE_ABBR_LABELS.forEach(st => {
-        const pt = latLonToSvg(st.lat, st.lon);
-        elements.push(`<text x="${pt.x.toFixed(1)}" y="${pt.y.toFixed(1)}" font-size="9" font-weight="700" fill="#94a3b8" text-anchor="middle" dominant-baseline="middle">${st.abbr}</text>`);
+      US_STATE_POLYGONS.forEach(st => {
+        const pt = latLonToSvg(st.ly, st.lx);
+        elements.push(`<text x="${pt.x.toFixed(1)}" y="${pt.y.toFixed(1)}" font-size="8.5" font-weight="700" fill="#94a3b8" text-anchor="middle" dominant-baseline="middle">${st.abbr}</text>`);
       });
 
       // Dispatch route lines (Dashed line per legend)
