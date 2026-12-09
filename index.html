@@ -1012,9 +1012,9 @@
         <div class="kpi-sub" id="kpiScheduledSub">0 total tech-days booked</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Total Dispatch Travel</div>
-        <div class="kpi-value" id="kpiMiles">0 mi</div>
-        <div class="kpi-sub" id="kpiTravelSub">Avg 0 mi &bull; 0 Fly / 0 Drive</div>
+        <div class="kpi-label">Approx. Travel Hours</div>
+        <div class="kpi-value" id="kpiMiles">0h</div>
+        <div class="kpi-sub" id="kpiTravelSub">0 mi total &bull; 0 Fly / 0 Drive</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Crew Utilization</div>
@@ -1331,33 +1331,92 @@
     const US_CITY_HUBS = [
       { label: 'Waltham, MA', lat: 42.3765, lon: -71.2356 },
       { label: 'Boston, MA', lat: 42.3601, lon: -71.0589 },
+      { label: 'Cambridge, MA', lat: 42.3736, lon: -71.1097 },
+      { label: 'Lowell, MA', lat: 42.6334, lon: -71.3162 },
+      { label: 'Springfield, MA', lat: 42.1015, lon: -72.5898 },
       { label: 'Worcester, MA', lat: 42.2626, lon: -71.8023 },
       { label: 'Providence, RI', lat: 41.8240, lon: -71.4128 },
+      { label: 'Warwick, RI', lat: 41.7001, lon: -71.4162 },
       { label: 'Hartford, CT', lat: 41.7658, lon: -72.6734 },
       { label: 'New Haven, CT', lat: 41.3083, lon: -72.9279 },
+      { label: 'Stamford, CT', lat: 41.0534, lon: -73.5387 },
+      { label: 'Bridgeport, CT', lat: 41.1865, lon: -73.1952 },
+      { label: 'Waterbury, CT', lat: 41.5582, lon: -73.0515 },
       { label: 'Portland, ME', lat: 43.6591, lon: -70.2568 },
+      { label: 'Bangor, ME', lat: 44.8016, lon: -68.7712 },
+      { label: 'Lewiston, ME', lat: 44.1004, lon: -70.2148 },
       { label: 'Manchester, NH', lat: 42.9956, lon: -71.4548 },
+      { label: 'Nashua, NH', lat: 42.7654, lon: -71.4676 },
+      { label: 'Concord, NH', lat: 43.2081, lon: -71.5376 },
       { label: 'Burlington, VT', lat: 44.4759, lon: -73.2121 },
+      { label: 'Rutland, VT', lat: 43.6106, lon: -72.9726 },
       { label: 'New York, NY', lat: 40.7128, lon: -74.0060 },
+      { label: 'Brooklyn, NY', lat: 40.6782, lon: -73.9442 },
+      { label: 'White Plains, NY', lat: 41.0340, lon: -73.7629 },
+      { label: 'Poughkeepsie, NY', lat: 41.7004, lon: -73.9210 },
       { label: 'Albany, NY', lat: 42.6526, lon: -73.7562 },
+      { label: 'Utica, NY', lat: 43.1009, lon: -75.2327 },
+      { label: 'Binghamton, NY', lat: 42.0987, lon: -75.9180 },
       { label: 'Syracuse, NY', lat: 43.0481, lon: -76.1474 },
       { label: 'Rochester, NY', lat: 43.1566, lon: -77.6088 },
       { label: 'Buffalo, NY', lat: 42.8864, lon: -78.8784 },
       { label: 'Newark, NJ', lat: 40.7357, lon: -74.1724 },
+      { label: 'Jersey City, NJ', lat: 40.7178, lon: -74.0431 },
+      { label: 'Edison, NJ', lat: 40.5187, lon: -74.4121 },
       { label: 'Trenton, NJ', lat: 40.2206, lon: -74.7597 },
+      { label: 'Camden, NJ', lat: 39.9259, lon: -75.1196 },
+      { label: 'Atlantic City, NJ', lat: 39.3643, lon: -74.4229 },
       { label: 'Philadelphia, PA', lat: 39.9526, lon: -75.1652 },
+      { label: 'King of Prussia, PA', lat: 40.0893, lon: -75.3960 },
+      { label: 'Reading, PA', lat: 40.3356, lon: -75.9269 },
+      { label: 'Lancaster, PA', lat: 40.0379, lon: -76.3055 },
+      { label: 'York, PA', lat: 39.9626, lon: -76.7277 },
+      { label: 'Scranton, PA', lat: 41.4090, lon: -75.6624 },
+      { label: 'State College, PA', lat: 40.7934, lon: -77.8600 },
+      { label: 'Erie, PA', lat: 42.1292, lon: -80.0851 },
       { label: 'Pittsburgh, PA', lat: 40.4406, lon: -79.9959 },
       { label: 'Harrisburg, PA', lat: 40.2732, lon: -76.8867 },
       { label: 'Allentown, PA', lat: 40.6023, lon: -75.4714 },
       { label: 'Baltimore, MD', lat: 39.2904, lon: -76.6122 },
+      { label: 'Frederick, MD', lat: 39.4143, lon: -77.4105 },
+      { label: 'Hagerstown, MD', lat: 39.6418, lon: -77.7200 },
+      { label: 'Annapolis, MD', lat: 38.9784, lon: -76.4922 },
+      { label: 'Salisbury, MD', lat: 38.3607, lon: -75.5994 },
       { label: 'Washington, DC', lat: 38.9072, lon: -77.0369 },
       { label: 'Wilmington, DE', lat: 39.7391, lon: -75.5398 },
+      { label: 'Dover, DE', lat: 39.1582, lon: -75.5244 },
       { label: 'Richmond, VA', lat: 37.5407, lon: -77.4360 },
+      { label: 'Fredericksburg, VA', lat: 38.3032, lon: -77.4605 },
+      { label: 'Alexandria, VA', lat: 38.8048, lon: -77.0469 },
+      { label: 'Arlington, VA', lat: 38.8816, lon: -77.0910 },
+      { label: 'Manassas, VA', lat: 38.7509, lon: -77.4753 },
+      { label: 'Charlottesville, VA', lat: 38.0293, lon: -78.4767 },
+      { label: 'Lynchburg, VA', lat: 37.4138, lon: -79.1422 },
+      { label: 'Newport News, VA', lat: 37.0871, lon: -76.4730 },
+      { label: 'Chesapeake, VA', lat: 36.7682, lon: -76.2875 },
       { label: 'Virginia Beach, VA', lat: 36.8529, lon: -75.9780 },
       { label: 'Norfolk, VA', lat: 36.8508, lon: -76.2859 },
       { label: 'Roanoke, VA', lat: 37.2710, lon: -79.9414 },
       { label: 'Charleston, WV', lat: 38.3498, lon: -81.6326 },
+      { label: 'Huntington, WV', lat: 38.4192, lon: -82.4452 },
+      { label: 'Morgantown, WV', lat: 39.6295, lon: -79.9559 },
+      { label: 'Parkersburg, WV', lat: 39.2667, lon: -81.5615 },
       { label: 'Charlotte, NC', lat: 35.2271, lon: -80.8431 },
+      { label: 'Gastonia, NC', lat: 35.2621, lon: -81.1873 },
+      { label: 'Concord, NC', lat: 35.4088, lon: -80.5795 },
+      { label: 'Salisbury, NC', lat: 35.6710, lon: -80.4742 },
+      { label: 'Statesville, NC', lat: 35.7826, lon: -80.8873 },
+      { label: 'Hickory, NC', lat: 35.7345, lon: -81.3445 },
+      { label: 'Winston-Salem, NC', lat: 36.0999, lon: -80.2442 },
+      { label: 'High Point, NC', lat: 35.9557, lon: -80.0053 },
+      { label: 'West End, NC', lat: 35.2313, lon: -79.5634 },
+      { label: 'Pinehurst, NC', lat: 35.1954, lon: -79.4695 },
+      { label: 'Fayetteville, NC', lat: 35.0527, lon: -78.8784 },
+      { label: 'Durham, NC', lat: 35.9940, lon: -78.8986 },
+      { label: 'Chapel Hill, NC', lat: 35.9132, lon: -79.0558 },
+      { label: 'Rocky Mount, NC', lat: 35.9382, lon: -77.7905 },
+      { label: 'Greenville, NC', lat: 35.6127, lon: -77.3664 },
+      { label: 'Jacksonville, NC', lat: 34.7541, lon: -77.4302 },
       { label: 'Raleigh, NC', lat: 35.7796, lon: -78.6382 },
       { label: 'Greensboro, NC', lat: 36.0726, lon: -79.7920 },
       { label: 'Wilmington, NC', lat: 34.2104, lon: -77.8868 },
@@ -1365,71 +1424,199 @@
       { label: 'Charleston, SC', lat: 32.7765, lon: -79.9311 },
       { label: 'Columbia, SC', lat: 34.0007, lon: -81.0348 },
       { label: 'Greenville, SC', lat: 34.8526, lon: -82.3940 },
+      { label: 'Spartanburg, SC', lat: 34.9496, lon: -81.9320 },
+      { label: 'Rock Hill, SC', lat: 34.9249, lon: -81.0251 },
+      { label: 'Florence, SC', lat: 34.1954, lon: -79.7626 },
+      { label: 'Myrtle Beach, SC', lat: 33.6891, lon: -78.8867 },
+      { label: 'Aiken, SC', lat: 33.5604, lon: -81.7196 },
       { label: 'Atlanta, GA', lat: 33.7490, lon: -84.3880 },
+      { label: 'Marietta, GA', lat: 33.9526, lon: -84.5499 },
+      { label: 'Alpharetta, GA', lat: 34.0754, lon: -84.2941 },
+      { label: 'Athens, GA', lat: 33.9519, lon: -83.3576 },
+      { label: 'Columbus, GA', lat: 32.4610, lon: -84.9877 },
+      { label: 'Albany, GA', lat: 31.5785, lon: -84.1557 },
+      { label: 'Valdosta, GA', lat: 30.8327, lon: -83.2785 },
+      { label: 'Brunswick, GA', lat: 31.1499, lon: -81.4915 },
       { label: 'Savannah, GA', lat: 32.0809, lon: -81.0912 },
       { label: 'Augusta, GA', lat: 33.4735, lon: -82.0105 },
       { label: 'Macon, GA', lat: 32.8407, lon: -83.6324 },
       { label: 'Jacksonville, FL', lat: 30.3322, lon: -81.6557 },
+      { label: 'St. Augustine, FL', lat: 29.9012, lon: -81.3124 },
+      { label: 'Gainesville, FL', lat: 29.6516, lon: -82.3248 },
+      { label: 'Ocala, FL', lat: 29.1872, lon: -82.1401 },
+      { label: 'Daytona Beach, FL', lat: 29.2108, lon: -81.0228 },
+      { label: 'Palm Bay, FL', lat: 28.0345, lon: -80.5887 },
+      { label: 'Melbourne, FL', lat: 28.0836, lon: -80.6081 },
+      { label: 'Lakeland, FL', lat: 28.0395, lon: -81.9498 },
+      { label: 'St. Petersburg, FL', lat: 27.7676, lon: -82.6403 },
+      { label: 'Sarasota, FL', lat: 27.3364, lon: -82.5307 },
+      { label: 'Fort Myers, FL', lat: 26.6406, lon: -81.8723 },
+      { label: 'Naples, FL', lat: 26.1420, lon: -81.7948 },
+      { label: 'West Palm Beach, FL', lat: 26.7153, lon: -80.0534 },
+      { label: 'Pensacola, FL', lat: 30.4213, lon: -87.2169 },
+      { label: 'Panama City, FL', lat: 30.1588, lon: -85.6602 },
       { label: 'Orlando, FL', lat: 28.5383, lon: -81.3792 },
       { label: 'Tampa, FL', lat: 27.9506, lon: -82.4572 },
       { label: 'Miami, FL', lat: 25.7617, lon: -80.1918 },
       { label: 'Fort Lauderdale, FL', lat: 26.1224, lon: -80.1373 },
       { label: 'Tallahassee, FL', lat: 30.4383, lon: -84.2807 },
       { label: 'Birmingham, AL', lat: 33.5186, lon: -86.8104 },
+      { label: 'Tuscaloosa, AL', lat: 33.2098, lon: -87.5692 },
+      { label: 'Decatur, AL', lat: 34.6059, lon: -86.9833 },
+      { label: 'Dothan, AL', lat: 31.2232, lon: -85.3905 },
       { label: 'Huntsville, AL', lat: 34.7304, lon: -86.5861 },
       { label: 'Mobile, AL', lat: 30.6954, lon: -88.0399 },
       { label: 'Montgomery, AL', lat: 32.3792, lon: -86.3077 },
       { label: 'Nashville, TN', lat: 36.1627, lon: -86.7816 },
+      { label: 'Murfreesboro, TN', lat: 35.8456, lon: -86.3903 },
+      { label: 'Clarksville, TN', lat: 36.5298, lon: -87.3595 },
+      { label: 'Jackson, TN', lat: 35.6145, lon: -88.8139 },
+      { label: 'Johnson City, TN', lat: 36.3134, lon: -82.3535 },
+      { label: 'Kingsport, TN', lat: 36.5484, lon: -82.5618 },
       { label: 'Memphis, TN', lat: 35.1495, lon: -90.0490 },
       { label: 'Knoxville, TN', lat: 35.9606, lon: -83.9207 },
       { label: 'Chattanooga, TN', lat: 35.0456, lon: -85.3097 },
       { label: 'Louisville, KY', lat: 38.2527, lon: -85.7585 },
+      { label: 'Bowling Green, KY', lat: 36.9685, lon: -86.4808 },
+      { label: 'Owensboro, KY', lat: 37.7719, lon: -87.1112 },
+      { label: 'Paducah, KY', lat: 37.0834, lon: -88.6000 },
+      { label: 'Covington, KY', lat: 39.0837, lon: -84.5086 },
       { label: 'Lexington, KY', lat: 38.0406, lon: -84.5037 },
       { label: 'Columbus, OH', lat: 39.9612, lon: -82.9988 },
+      { label: 'Akron, OH', lat: 41.0814, lon: -81.5190 },
+      { label: 'Canton, OH', lat: 40.7989, lon: -81.3784 },
+      { label: 'Youngstown, OH', lat: 41.0998, lon: -80.6495 },
+      { label: 'Lima, OH', lat: 40.7426, lon: -84.1052 },
       { label: 'Cleveland, OH', lat: 41.4993, lon: -81.6944 },
       { label: 'Cincinnati, OH', lat: 39.1031, lon: -84.5120 },
       { label: 'Toledo, OH', lat: 41.6528, lon: -83.5379 },
       { label: 'Dayton, OH', lat: 39.7589, lon: -84.1916 },
       { label: 'Indianapolis, IN', lat: 39.7684, lon: -86.1581 },
+      { label: 'South Bend, IN', lat: 41.6764, lon: -86.2520 },
+      { label: 'Lafayette, IN', lat: 40.4167, lon: -86.8753 },
+      { label: 'Terre Haute, IN', lat: 39.4667, lon: -87.4139 },
+      { label: 'Bloomington, IN', lat: 39.1653, lon: -86.5264 },
       { label: 'Fort Wayne, IN', lat: 41.0793, lon: -85.1394 },
       { label: 'Evansville, IN', lat: 37.9716, lon: -87.5711 },
       { label: 'Detroit, MI', lat: 42.3314, lon: -83.0458 },
+      { label: 'Ann Arbor, MI', lat: 42.2808, lon: -83.7430 },
+      { label: 'Flint, MI', lat: 43.0125, lon: -83.6875 },
+      { label: 'Saginaw, MI', lat: 43.4195, lon: -83.9508 },
+      { label: 'Kalamazoo, MI', lat: 42.2917, lon: -85.5872 },
+      { label: 'Traverse City, MI', lat: 44.7631, lon: -85.6206 },
+      { label: 'Marquette, MI', lat: 46.5436, lon: -87.3954 },
       { label: 'Grand Rapids, MI', lat: 42.9634, lon: -85.6681 },
       { label: 'Lansing, MI', lat: 42.7325, lon: -84.5555 },
       { label: 'Chicago, IL', lat: 41.8781, lon: -87.6298 },
+      { label: 'Naperville, IL', lat: 41.7508, lon: -88.1535 },
+      { label: 'Joliet, IL', lat: 41.5250, lon: -88.0817 },
+      { label: 'Champaign, IL', lat: 40.1164, lon: -88.2434 },
+      { label: 'Bloomington, IL', lat: 40.4842, lon: -88.9937 },
+      { label: 'Decatur, IL', lat: 39.8403, lon: -88.9548 },
+      { label: 'Moline, IL', lat: 41.5067, lon: -90.5151 },
       { label: 'Rockford, IL', lat: 42.2711, lon: -89.0940 },
       { label: 'Peoria, IL', lat: 40.6936, lon: -89.5890 },
       { label: 'Springfield, IL', lat: 39.7817, lon: -89.6501 },
       { label: 'Milwaukee, WI', lat: 43.0389, lon: -87.9065 },
+      { label: 'Kenosha, WI', lat: 42.5847, lon: -87.8212 },
+      { label: 'Appleton, WI', lat: 44.2619, lon: -88.4154 },
+      { label: 'Eau Claire, WI', lat: 44.8113, lon: -91.4985 },
+      { label: 'La Crosse, WI', lat: 43.8014, lon: -91.2396 },
+      { label: 'Wausau, WI', lat: 44.9591, lon: -89.6301 },
       { label: 'Madison, WI', lat: 43.0731, lon: -89.4012 },
       { label: 'Green Bay, WI', lat: 44.5133, lon: -88.0133 },
       { label: 'Minneapolis, MN', lat: 44.9778, lon: -93.2650 },
       { label: 'St. Paul, MN', lat: 44.9537, lon: -93.0900 },
+      { label: 'Rochester, MN', lat: 44.0121, lon: -92.4802 },
+      { label: 'St. Cloud, MN', lat: 45.5579, lon: -94.1632 },
+      { label: 'Mankato, MN', lat: 44.1636, lon: -93.9994 },
+      { label: 'Moorhead, MN', lat: 46.8738, lon: -96.7678 },
       { label: 'Duluth, MN', lat: 46.7867, lon: -92.1005 },
       { label: 'Des Moines, IA', lat: 41.5868, lon: -93.6250 },
+      { label: 'Davenport, IA', lat: 41.5236, lon: -90.5776 },
+      { label: 'Iowa City, IA', lat: 41.6611, lon: -91.5302 },
+      { label: 'Waterloo, IA', lat: 42.4928, lon: -92.3426 },
+      { label: 'Sioux City, IA', lat: 42.4963, lon: -96.4049 },
       { label: 'Cedar Rapids, IA', lat: 41.9779, lon: -91.6656 },
       { label: 'St. Louis, MO', lat: 38.6270, lon: -90.1994 },
+      { label: 'Columbia, MO', lat: 38.9517, lon: -92.3341 },
+      { label: 'Jefferson City, MO', lat: 38.5767, lon: -92.1735 },
+      { label: 'Joplin, MO', lat: 37.0842, lon: -94.5133 },
+      { label: 'St. Joseph, MO', lat: 39.7675, lon: -94.8467 },
       { label: 'Kansas City, MO', lat: 39.0997, lon: -94.5786 },
       { label: 'Springfield, MO', lat: 37.2090, lon: -93.2923 },
       { label: 'Little Rock, AR', lat: 34.7465, lon: -92.2896 },
+      { label: 'Fayetteville, AR', lat: 36.0822, lon: -94.1719 },
+      { label: 'Fort Smith, AR', lat: 35.3859, lon: -94.3985 },
+      { label: 'Jonesboro, AR', lat: 35.8423, lon: -90.7043 },
+      { label: 'Texarkana, AR', lat: 33.4418, lon: -94.0377 },
       { label: 'Jackson, MS', lat: 32.2988, lon: -90.1848 },
+      { label: 'Gulfport, MS', lat: 30.3674, lon: -89.0928 },
+      { label: 'Biloxi, MS', lat: 30.3960, lon: -88.8853 },
+      { label: 'Hattiesburg, MS', lat: 31.3271, lon: -89.2903 },
+      { label: 'Tupelo, MS', lat: 34.2576, lon: -88.7034 },
       { label: 'New Orleans, LA', lat: 29.9511, lon: -90.0715 },
+      { label: 'Lafayette, LA', lat: 30.2241, lon: -92.0198 },
+      { label: 'Lake Charles, LA', lat: 30.2266, lon: -93.2174 },
+      { label: 'Alexandria, LA', lat: 31.3113, lon: -92.4451 },
+      { label: 'Monroe, LA', lat: 32.5093, lon: -92.1193 },
       { label: 'Baton Rouge, LA', lat: 30.4515, lon: -91.1871 },
       { label: 'Shreveport, LA', lat: 32.5252, lon: -93.7502 },
       { label: 'Omaha, NE', lat: 41.2565, lon: -95.9345 },
+      { label: 'Grand Island, NE', lat: 40.9264, lon: -98.3420 },
+      { label: 'North Platte, NE', lat: 41.1403, lon: -100.7601 },
+      { label: 'Scottsbluff, NE', lat: 41.8666, lon: -103.6672 },
       { label: 'Lincoln, NE', lat: 40.8136, lon: -96.7026 },
       { label: 'Wichita, KS', lat: 37.6872, lon: -97.3301 },
+      { label: 'Topeka, KS', lat: 39.0473, lon: -95.6752 },
+      { label: 'Overland Park, KS', lat: 38.9822, lon: -94.6708 },
+      { label: 'Salina, KS', lat: 38.8403, lon: -97.6114 },
+      { label: 'Dodge City, KS', lat: 37.7528, lon: -100.0171 },
       { label: 'Sioux Falls, SD', lat: 43.5446, lon: -96.7311 },
+      { label: 'Rapid City, SD', lat: 44.0805, lon: -103.2310 },
+      { label: 'Pierre, SD', lat: 44.3683, lon: -100.3510 },
       { label: 'Fargo, ND', lat: 46.8772, lon: -96.7898 },
+      { label: 'Bismarck, ND', lat: 46.8083, lon: -100.7837 },
+      { label: 'Grand Forks, ND', lat: 47.9253, lon: -97.0329 },
+      { label: 'Minot, ND', lat: 48.2325, lon: -101.2963 },
       { label: 'Oklahoma City, OK', lat: 35.4676, lon: -97.5164 },
+      { label: 'Norman, OK', lat: 35.2226, lon: -97.4395 },
+      { label: 'Lawton, OK', lat: 34.6036, lon: -98.3959 },
+      { label: 'Enid, OK', lat: 36.3956, lon: -97.8784 },
       { label: 'Tulsa, OK', lat: 36.1540, lon: -95.9928 },
       { label: 'Dallas, TX', lat: 32.7767, lon: -96.7970 },
+      { label: 'Denton, TX', lat: 33.2148, lon: -97.1331 },
+      { label: 'Plano, TX', lat: 33.0198, lon: -96.6989 },
+      { label: 'McKinney, TX', lat: 33.1972, lon: -96.6397 },
+      { label: 'Irving, TX', lat: 32.8140, lon: -96.9489 },
+      { label: 'Arlington, TX', lat: 32.7357, lon: -97.1081 },
+      { label: 'Sherman, TX', lat: 33.6357, lon: -96.6089 },
+      { label: 'Tyler, TX', lat: 32.3513, lon: -95.3011 },
+      { label: 'Longview, TX', lat: 32.5007, lon: -94.7405 },
+      { label: 'Waco, TX', lat: 31.5493, lon: -97.1467 },
+      { label: 'Killeen, TX', lat: 31.1171, lon: -97.7278 },
+      { label: 'College Station, TX', lat: 30.6280, lon: -96.3344 },
+      { label: 'Beaumont, TX', lat: 30.0802, lon: -94.1266 },
+      { label: 'Galveston, TX', lat: 29.3013, lon: -94.7977 },
+      { label: 'Corpus Christi, TX', lat: 27.8006, lon: -97.3964 },
+      { label: 'McAllen, TX', lat: 26.2034, lon: -98.2300 },
+      { label: 'Brownsville, TX', lat: 25.9017, lon: -97.4975 },
+      { label: 'Laredo, TX', lat: 27.5036, lon: -99.5076 },
+      { label: 'Midland, TX', lat: 31.9973, lon: -102.0779 },
+      { label: 'Odessa, TX', lat: 31.8457, lon: -102.3676 },
+      { label: 'Abilene, TX', lat: 32.4487, lon: -99.7331 },
+      { label: 'San Angelo, TX', lat: 31.4638, lon: -100.4370 },
+      { label: 'Lubbock, TX', lat: 33.5779, lon: -101.8552 },
+      { label: 'Amarillo, TX', lat: 35.2220, lon: -101.8313 },
+      { label: 'Wichita Falls, TX', lat: 33.9137, lon: -98.4934 },
       { label: 'Fort Worth, TX', lat: 32.7555, lon: -97.3308 },
       { label: 'Houston, TX', lat: 29.7604, lon: -95.3698 },
       { label: 'Austin, TX', lat: 30.2672, lon: -97.7431 },
       { label: 'San Antonio, TX', lat: 29.4241, lon: -98.4936 },
       { label: 'El Paso, TX', lat: 31.7619, lon: -106.4850 },
       { label: 'Denver, CO', lat: 39.7392, lon: -104.9903 },
+      { label: 'Fort Collins, CO', lat: 40.5853, lon: -105.0844 },
+      { label: 'Pueblo, CO', lat: 38.2544, lon: -104.6091 },
       { label: 'Colorado Springs, CO', lat: 38.8339, lon: -104.8214 }
     ];
 
@@ -1442,11 +1629,11 @@
       '112': [40.65, -73.95], '122': [42.65, -73.76], '132': [43.05, -76.15], '142': [42.89, -78.88],
       '146': [43.16, -77.61], '152': [40.44, -79.99], '171': [40.27, -76.89], '181': [40.60, -75.47],
       '191': [39.95, -75.17], '198': [39.74, -75.54], '200': [38.91, -77.04], '212': [39.29, -76.61],
-      '232': [37.54, -77.44], '235': [36.85, -76.29], '240': [37.27, -79.94], '253': [38.35, -81.63],
-      '274': [36.07, -79.79], '276': [35.78, -78.64], '282': [35.23, -80.84], '284': [34.21, -77.89],
-      '288': [35.60, -82.55], '292': [34.00, -81.03], '294': [32.78, -79.93], '296': [34.85, -82.39],
+      '224': [38.30, -77.46], '232': [37.54, -77.44], '235': [36.85, -76.29], '240': [37.27, -79.94], '253': [38.35, -81.63],
+      '273': [35.23, -79.56], '274': [36.07, -79.79], '276': [35.78, -78.64], '280': [35.26, -81.19], '281': [35.67, -80.47],
+      '282': [35.23, -80.84], '284': [34.21, -77.89], '288': [35.60, -82.55], '292': [34.00, -81.03], '294': [32.78, -79.93], '296': [34.85, -82.39],
       '303': [33.75, -84.39], '309': [33.47, -82.01], '314': [32.08, -81.09], '322': [30.33, -81.66],
-      '323': [30.44, -84.28], '328': [28.54, -81.38], '331': [25.76, -80.19], '333': [26.12, -80.14],
+      '323': [30.44, -84.28], '328': [28.54, -81.38], '329': [28.03, -80.59], '331': [25.76, -80.19], '333': [26.12, -80.14],
       '336': [27.95, -82.46], '352': [33.52, -86.81], '358': [34.73, -86.59], '361': [32.38, -86.31],
       '366': [30.70, -88.04], '372': [36.16, -86.78], '374': [35.05, -85.31], '379': [35.96, -83.92],
       '381': [35.15, -90.05], '392': [32.30, -90.18], '402': [38.25, -85.76], '405': [38.04, -84.50],
@@ -1459,8 +1646,10 @@
       '631': [38.63, -90.20], '641': [39.10, -94.58], '658': [37.21, -93.29], '672': [37.69, -97.33],
       '681': [41.26, -95.93], '685': [40.81, -96.70], '701': [29.95, -90.07], '708': [30.45, -91.19],
       '711': [32.53, -93.75], '722': [34.75, -92.29], '731': [35.47, -97.52], '741': [36.15, -95.99],
-      '752': [32.78, -96.80], '761': [32.76, -97.33], '770': [29.76, -95.37], '782': [29.42, -98.49],
-      '787': [30.27, -97.74], '799': [31.76, -106.49], '802': [39.74, -104.99], '809': [38.83, -104.82]
+      '750': [33.02, -96.70], '752': [32.78, -96.80], '760': [32.74, -97.11], '761': [32.76, -97.33], '762': [33.21, -97.13],
+      '770': [29.76, -95.37], '777': [30.08, -94.13], '782': [29.42, -98.49], '784': [27.80, -97.40], '785': [26.20, -98.23],
+      '787': [30.27, -97.74], '791': [35.22, -101.83], '794': [33.58, -101.86], '797': [32.00, -102.08], '799': [31.76, -106.49],
+      '802': [39.74, -104.99], '809': [38.83, -104.82]
     };
 
     const STATE_CENTROIDS = {
@@ -1739,6 +1928,7 @@
       if (miles > 260) {
         return {
           mode: 'flight',
+          hours: flyHours,
           shortLabel: `Fly • ${miles} mi`,
           label: `Fly (${flyTimeStr})`,
           comparison: `Fly ${flyTimeStr} vs. Drive ${driveTimeStr}`,
@@ -1747,6 +1937,7 @@
       }
       return {
         mode: 'drive',
+        hours: driveHours,
         shortLabel: `Drive • ${miles} mi`,
         label: `Drive (${driveTimeStr})`,
         comparison: `Drive ${driveTimeStr} vs. Fly ${flyTimeStr}`,
@@ -1866,6 +2057,15 @@
       if (viewport) {
         viewport.setAttribute('transform', `translate(${mapView.tx.toFixed(1)}, ${mapView.ty.toFixed(1)}) scale(${mapView.scale.toFixed(3)})`);
       }
+      // Keep marker pins, badges, and text crisp & readable without bloating when zoomed in
+      const invScale = 1 / Math.pow(mapView.scale, 0.78);
+      document.querySelectorAll('.map-fixed-scale').forEach(el => {
+        const ax = el.getAttribute('data-ax');
+        const ay = el.getAttribute('data-ay');
+        if (ax !== null && ay !== null) {
+          el.setAttribute('transform', `translate(${ax}, ${ay}) scale(${invScale.toFixed(3)})`);
+        }
+      });
       if (label) {
         label.textContent = `${Math.round(mapView.scale * 100)}%`;
       }
@@ -2715,8 +2915,11 @@
 
       const totalBookedDays = appState.schedule.reduce((sum, s) => sum + Number(s.daysCount || 0), 0);
       const totalMiles = appState.schedule.reduce((sum, s) => sum + Number(s.dispatchMiles || 0), 0);
+      const totalTravelHours = appState.schedule.reduce((sum, s) => {
+        if (s.travelEval && typeof s.travelEval.hours === 'number') return sum + s.travelEval.hours;
+        return sum + evaluateTravelMode(Number(s.dispatchMiles || 0)).hours;
+      }, 0);
       const legCount = appState.schedule.length;
-      const avgMiles = legCount > 0 ? Math.round(totalMiles / legCount) : 0;
       const flightCount = appState.schedule.filter(s => s.travelEval && s.travelEval.mode === 'flight').length;
       const driveCount = legCount - flightCount;
 
@@ -2725,8 +2928,8 @@
 
       if (kpiScheduledJobs) kpiScheduledJobs.textContent = `${scheduledJobsCount}/${totalJobsCount}`;
       if (kpiScheduledSub) kpiScheduledSub.textContent = `${totalBookedDays} total tech-days booked`;
-      if (kpiMiles) kpiMiles.textContent = `${totalMiles.toLocaleString()} mi`;
-      if (kpiTravelSub) kpiTravelSub.textContent = `Avg ${avgMiles} mi • ${flightCount} Fly / ${driveCount} Drive`;
+      if (kpiMiles) kpiMiles.textContent = legCount > 0 ? `~${formatDurationEstimate(totalTravelHours)}` : '0h';
+      if (kpiTravelSub) kpiTravelSub.textContent = `${totalMiles.toLocaleString()} mi total • ${flightCount} Fly / ${driveCount} Drive`;
       if (kpiUtilization) kpiUtilization.textContent = `${utilPct}%`;
       if (kpiUtilSub) kpiUtilSub.textContent = `${totalBookedDays} of ${totalAvailableDays} available tech-days`;
     }
@@ -3019,7 +3222,7 @@
           const pt = latLonToSvg(lat, lon);
           return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
         }).join(' ');
-        elements.push(`<polygon points="${polyPts}" fill="#ffffff" stroke="#94a3b8" stroke-width="1.15" stroke-linejoin="round" />`);
+        elements.push(`<polygon points="${polyPts}" fill="#ffffff" stroke="#94a3b8" stroke-width="1.15" vector-effect="non-scaling-stroke" stroke-linejoin="round" />`);
       });
 
       // Lake Michigan water body
@@ -3027,7 +3230,7 @@
         const pt = latLonToSvg(lat, lon);
         return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
       }).join(' ');
-      elements.push(`<polygon points="${lakePoints}" fill="#dbeafe" stroke="#93c5fd" stroke-width="1" />`);
+      elements.push(`<polygon points="${lakePoints}" fill="#dbeafe" stroke="#93c5fd" stroke-width="1" vector-effect="non-scaling-stroke" />`);
 
       // State abbreviation labels
       US_STATE_POLYGONS.forEach(st => {
@@ -3035,31 +3238,95 @@
         elements.push(`<text x="${pt.x.toFixed(1)}" y="${pt.y.toFixed(1)}" font-size="8.5" font-weight="700" fill="#94a3b8" text-anchor="middle" dominant-baseline="middle">${st.abbr}</text>`);
       });
 
-      // Dispatch route lines (Dashed line per legend)
-      appState.schedule.forEach(disp => {
+      // Compute smart collision-avoidance offsets for nearby job sites & technician bases
+      const placedPins = [];
+      const jobDisplayCoords = {};
+      appState.jobs.forEach((job, idx) => {
+        const raw = latLonToSvg(job.x, job.y);
+        let dx = 0;
+        let dy = 0;
+        let ring = 0;
+        while (placedPins.some(p => Math.hypot(p.x - (raw.x + dx), p.y - (raw.y + dy)) < 16) && ring < 12) {
+          ring++;
+          const angle = (ring * 68 * Math.PI) / 180;
+          const radius = 14 + Math.floor((ring - 1) / 4) * 11;
+          dx = Math.cos(angle) * radius;
+          dy = Math.sin(angle) * radius;
+        }
+        const dispPt = { x: raw.x + dx, y: raw.y + dy, rawX: raw.x, rawY: raw.y, hasOffset: ring > 0 };
+        placedPins.push(dispPt);
+        jobDisplayCoords[job.id] = dispPt;
+      });
+
+      const techDisplayCoords = {};
+      appState.technicians.forEach(tech => {
+        const raw = latLonToSvg(tech.x, tech.y);
+        let dx = 0;
+        let dy = 0;
+        let ring = 0;
+        while (placedPins.some(p => Math.hypot(p.x - (raw.x + dx), p.y - (raw.y + dy)) < 18) && ring < 12) {
+          ring++;
+          const angle = ((ring * 72 + 35) * Math.PI) / 180;
+          const radius = 15 + Math.floor((ring - 1) / 4) * 11;
+          dx = Math.cos(angle) * radius;
+          dy = Math.sin(angle) * radius;
+        }
+        const dispPt = { x: raw.x + dx, y: raw.y + dy, rawX: raw.x, rawY: raw.y, hasOffset: ring > 0 };
+        placedPins.push(dispPt);
+        techDisplayCoords[tech.id] = dispPt;
+      });
+
+      // Dispatch route lines & staggered mileage badges
+      const placedBadges = [];
+      appState.schedule.forEach((disp, dispIdx) => {
         const job = appState.jobs.find(j => j.id === disp.jobId);
         const tech = appState.technicians.find(t => t.id === disp.techId);
         if (!job) return;
-        const orig = latLonToSvg(disp.originX, disp.originY);
-        const dest = latLonToSvg(job.x, job.y);
+        const orig = disp.isChainedFromPriorJob
+          ? (jobDisplayCoords[disp.originJobId] || latLonToSvg(disp.originX, disp.originY))
+          : (tech && techDisplayCoords[tech.id] ? techDisplayCoords[tech.id] : latLonToSvg(disp.originX, disp.originY));
+        const dest = jobDisplayCoords[job.id] || latLonToSvg(job.x, job.y);
         const strokeColor = tech ? tech.color : '#2563eb';
 
+        // Gentle quadratic arc when multiple techs travel to the same job so parallel routes stay distinct
+        const sameJobRoutes = appState.schedule.filter(s => s.jobId === disp.jobId);
+        const routeRank = sameJobRoutes.indexOf(disp);
+        const curveShift = sameJobRoutes.length > 1 ? (routeRank - (sameJobRoutes.length - 1) / 2) * 18 : 0;
+        const dx = dest.x - orig.x;
+        const dy = dest.y - orig.y;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        const nx = -dy / len;
+        const ny = dx / len;
+        const ctrlX = (orig.x + dest.x) / 2 + nx * curveShift;
+        const ctrlY = (orig.y + dest.y) / 2 + ny * curveShift;
+
         elements.push(`
-          <line x1="${orig.x.toFixed(1)}" y1="${orig.y.toFixed(1)}" x2="${dest.x.toFixed(1)}" y2="${dest.y.toFixed(1)}"
-                stroke="${strokeColor}" stroke-width="2.2" stroke-dasharray="6,4" opacity="0.9" />
+          <path d="M ${orig.x.toFixed(1)} ${orig.y.toFixed(1)} Q ${ctrlX.toFixed(1)} ${ctrlY.toFixed(1)} ${dest.x.toFixed(1)} ${dest.y.toFixed(1)}"
+                fill="none" stroke="${strokeColor}" stroke-width="2.1" vector-effect="non-scaling-stroke" stroke-dasharray="6,4" opacity="0.9" />
         `);
 
-        const midX = (orig.x + dest.x) / 2;
-        const midY = (orig.y + dest.y) / 2;
+        // Place mileage pill along curve (staggered between 38% and 62% if overlapping)
+        let tPos = 0.5;
+        let midX = 0.25 * orig.x + 0.5 * ctrlX + 0.25 * dest.x;
+        let midY = 0.25 * orig.y + 0.5 * ctrlY + 0.25 * dest.y;
+        if (placedBadges.some(b => Math.hypot(b.x - midX, b.y - midY) < 28)) {
+          tPos = dispIdx % 2 === 0 ? 0.36 : 0.64;
+          midX = (1 - tPos) * (1 - tPos) * orig.x + 2 * (1 - tPos) * tPos * ctrlX + tPos * tPos * dest.x;
+          midY = (1 - tPos) * (1 - tPos) * orig.y + 2 * (1 - tPos) * tPos * ctrlY + tPos * tPos * dest.y;
+        }
+        placedBadges.push({ x: midX, y: midY });
+
         elements.push(`
-          <rect x="${(midX - 24).toFixed(1)}" y="${(midY - 8).toFixed(1)}" width="48" height="16" rx="5" fill="#ffffff" stroke="${strokeColor}" stroke-width="1.3" />
-          <text x="${midX.toFixed(1)}" y="${(midY + 2.5).toFixed(1)}" font-size="8.5" font-weight="800" fill="#0f172a" text-anchor="middle">${disp.dispatchMiles} mi</text>
+          <g class="map-fixed-scale" data-ax="${midX.toFixed(1)}" data-ay="${midY.toFixed(1)}" transform="translate(${midX.toFixed(1)}, ${midY.toFixed(1)})">
+            <rect x="-24" y="-8" width="48" height="16" rx="5" fill="#ffffff" stroke="${strokeColor}" stroke-width="1.3" />
+            <text x="0" y="2.8" font-size="8.5" font-weight="800" fill="#0f172a" text-anchor="middle">${disp.dispatchMiles} mi</text>
+          </g>
         `);
       });
 
-      // Job site markers (Squares per legend)
+      // Job site markers (Squares with crisp haloed labels & leader tethers when offset)
       appState.jobs.forEach((job, idx) => {
-        const pt = latLonToSvg(job.x, job.y);
+        const pt = jobDisplayCoords[job.id] || latLonToSvg(job.x, job.y);
         const dispatches = appState.schedule.filter(s => s.jobId === job.id);
         const isScheduled = dispatches.length > 0;
         const primaryTech = isScheduled ? appState.technicians.find(t => t.id === dispatches[0].techId) : null;
@@ -3067,25 +3334,46 @@
         const stroke = isScheduled ? '#ffffff' : '#dc2626';
         const textFill = isScheduled ? '#ffffff' : '#dc2626';
         const cityName = (job.shortLocation || '').split(',')[0];
+        const techCodes = dispatches.map(s => {
+          const t = appState.technicians.find(x => x.id === s.techId);
+          return t ? t.name : '';
+        }).filter(Boolean).join('/');
+        const tagText = techCodes ? `${cityName} (${techCodes})` : `${cityName} [Open]`;
+
+        if (pt.hasOffset) {
+          elements.push(`
+            <line x1="${pt.rawX.toFixed(1)}" y1="${pt.rawY.toFixed(1)}" x2="${pt.x.toFixed(1)}" y2="${pt.y.toFixed(1)}" stroke="#64748b" stroke-width="1" vector-effect="non-scaling-stroke" />
+            <circle cx="${pt.rawX.toFixed(1)}" cy="${pt.rawY.toFixed(1)}" r="2.2" fill="#475569" />
+          `);
+        }
 
         elements.push(`
-          <g>
-            <rect x="${(pt.x - 8).toFixed(1)}" y="${(pt.y - 8).toFixed(1)}" width="16" height="16" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="1.8" />
-            <text x="${pt.x.toFixed(1)}" y="${(pt.y + 3).toFixed(1)}" font-size="8.5" font-weight="800" fill="${textFill}" text-anchor="middle">J${idx + 1}</text>
-            <text x="${pt.x.toFixed(1)}" y="${(pt.y + 18).toFixed(1)}" font-size="9.5" font-weight="800" fill="#0f172a" text-anchor="middle">${escapeHtml(cityName)}</text>
+          <g class="map-fixed-scale" data-ax="${pt.x.toFixed(1)}" data-ay="${pt.y.toFixed(1)}" transform="translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})">
+            <title>J${idx + 1}: ${escapeHtml(job.title)} — ${escapeHtml(job.locationLabel)}${techCodes ? ` (Assigned: ${escapeHtml(techCodes)})` : ' (Unscheduled)'}</title>
+            <rect x="-8.5" y="-8.5" width="17" height="17" rx="3.5" fill="${fill}" stroke="${stroke}" stroke-width="1.8" />
+            <text x="0" y="3" font-size="8.5" font-weight="800" fill="${textFill}" text-anchor="middle">J${idx + 1}</text>
+            <text x="0" y="18" font-size="9" font-weight="800" fill="#0f172a" stroke="#ffffff" stroke-width="3" paint-order="stroke" text-anchor="middle">${escapeHtml(tagText)}</text>
           </g>
         `);
       });
 
-      // Technician home base markers (Circles per legend)
+      // Technician home base markers (Circles with zoom-adaptive scale & haloed labels)
       appState.technicians.forEach(tech => {
-        const pt = latLonToSvg(tech.x, tech.y);
+        const pt = techDisplayCoords[tech.id] || latLonToSvg(tech.x, tech.y);
         const homeCity = (tech.shortLocation || '').split(',')[0];
+
+        if (pt.hasOffset) {
+          elements.push(`
+            <line x1="${pt.rawX.toFixed(1)}" y1="${pt.rawY.toFixed(1)}" x2="${pt.x.toFixed(1)}" y2="${pt.y.toFixed(1)}" stroke="${tech.color}" stroke-width="1" vector-effect="non-scaling-stroke" />
+          `);
+        }
+
         elements.push(`
-          <g>
-            <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="9" fill="${tech.color}" stroke="#ffffff" stroke-width="2" />
-            <text x="${pt.x.toFixed(1)}" y="${(pt.y + 3).toFixed(1)}" font-size="9" font-weight="800" fill="#ffffff" text-anchor="middle">${escapeHtml(tech.name.charAt(0))}</text>
-            <text x="${pt.x.toFixed(1)}" y="${(pt.y - 12).toFixed(1)}" font-size="9.5" font-weight="800" fill="${tech.color}" text-anchor="middle">${escapeHtml(tech.name)} (${escapeHtml(homeCity)})</text>
+          <g class="map-fixed-scale" data-ax="${pt.x.toFixed(1)}" data-ay="${pt.y.toFixed(1)}" transform="translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})">
+            <title>${escapeHtml(tech.name)} — Home Base: ${escapeHtml(tech.locationLabel)}</title>
+            <circle cx="0" cy="0" r="8.5" fill="${tech.color}" stroke="#ffffff" stroke-width="2" />
+            <text x="0" y="3" font-size="8.8" font-weight="800" fill="#ffffff" text-anchor="middle">${escapeHtml(tech.name)}</text>
+            <text x="0" y="-12" font-size="9" font-weight="800" fill="${tech.color}" stroke="#ffffff" stroke-width="3" paint-order="stroke" text-anchor="middle">${escapeHtml(tech.name)} (${escapeHtml(homeCity)})</text>
           </g>
         `);
       });
@@ -3481,6 +3769,18 @@
                 t.y = defaultsById[t.id].y;
               } else if (t.shortLocation && t.locationLabel !== t.shortLocation) {
                 t.locationLabel = t.shortLocation;
+              }
+            });
+          }
+          // Re-resolve existing saved job coordinates against the expanded US_CITY_HUBS database
+          if (wk && Array.isArray(wk.jobs)) {
+            wk.jobs.forEach(j => {
+              const rawQuery = j.locationLabel || j.shortLocation || '';
+              if (rawQuery && !/\(-?\d+\.\d+,\s*-?\d+\.\d+\)/.test(rawQuery)) {
+                const resolved = resolveAddressCoordinates(rawQuery);
+                j.shortLocation = resolved.shortLabel;
+                j.x = resolved.lat;
+                j.y = resolved.lon;
               }
             });
           }
