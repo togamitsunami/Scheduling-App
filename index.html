@@ -933,6 +933,32 @@
       opacity: 1;
       transform: translateY(0);
     }
+
+    /* Snapshot Recovery Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1300;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      max-width: 580px;
+      width: 100%;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.3);
+      overflow: hidden;
+    }
   </style>
 </head>
 <body>
@@ -950,6 +976,7 @@
       <button type="button" class="btn-primary" onclick="manualSaveWork()" id="headerSaveBtn">&#128190; Saved</button>
       <button type="button" class="btn-outline" onclick="copyDispatchSummary()">&#128203; Copy Schedule</button>
       <button type="button" class="btn-outline" onclick="pullLatestVersion()">&#8635; Pull Latest Version</button>
+      <button type="button" class="btn-outline" onclick="openSnapshotRecoveryModal()">&#128737; Recover Snapshots</button>
       <button type="button" class="btn-outline" onclick="exportBackupJSON()">&#11015; Export Backup</button>
       <button type="button" class="btn-outline" onclick="document.getElementById('importFileInput').click()">&#11014; Restore Backup</button>
       <button type="button" class="btn-outline" style="color:#fca5a5; border-color:rgba(252,165,165,0.4);" onclick="clearWeekJobs()">Clear Jobs</button>
@@ -1203,29 +1230,45 @@
 
   <div class="toast" id="toastBox"></div>
 
+  <!-- Local Snapshot Recovery Modal -->
+  <div class="modal-backdrop" id="recoveryModalBackdrop" onclick="if(event.target===this) closeSnapshotRecoveryModal()">
+    <div class="modal-dialog">
+      <div class="card-header">
+        <h2>&#128737; Local Storage &amp; Snapshot Recovery</h2>
+        <button type="button" class="btn-secondary" style="padding:4px 8px;" onclick="closeSnapshotRecoveryModal()">&#10005; Close</button>
+      </div>
+      <div class="card-body">
+        <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:10px;">
+          Scans all local browser storage keys and automatic safety snapshots so you can restore or merge any saved weeks without losing work.
+        </p>
+        <div id="recoverySnapshotList" class="entity-list" style="max-height:340px; overflow-y:auto;"></div>
+      </div>
+    </div>
+  </div>
+
   <script>
     const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
     const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
     const STORAGE_KEY = 'fieldDispatch_multiWeek_v2';
     const LEGACY_STORAGE_KEY = 'fieldDispatch_offline_v1';
+    const SAFETY_BACKUP_KEY = 'fieldDispatch_safetyBackup_v1';
 
-    // Map geographic bounding box (East of the Rockies)
     const MAP_BOUNDS = {
       minLon: -106.5,
-      maxLon: -66.5,
-      minLat: 24.3,
+      maxLon: -67.0,
+      minLat: 24.5,
       maxLat: 49.5,
       width: 820,
       height: 500
     };
 
-    // Detailed US East-of-Rockies coastline & state boundary coordinates [lon, lat]
     const US_EAST_COASTLINE = [
-      [-105.0, 49.0], [-97.2, 49.0], [-95.1, 49.3], [-94.6, 48.7], [-92.1, 46.8],
-      [-88.0, 47.4], [-84.6, 46.5], [-82.5, 45.8], [-82.4, 43.0], [-83.1, 42.3],
-      [-80.5, 42.0], [-78.9, 42.9], [-76.2, 43.6], [-74.8, 45.0], [-71.5, 45.0],
-      [-70.7, 45.3], [-69.2, 47.4], [-67.8, 47.0], [-67.0, 45.0], [-68.9, 44.3],
-      [-70.3, 43.6], [-70.8, 42.8], [-70.0, 41.7], [-71.4, 41.5], [-73.9, 40.6],
+      [-105.0, 49.0], [-97.2, 49.0], [-95.1, 49.3], [-92.0, 48.3], [-89.5, 48.0],
+      [-87.5, 46.8], [-84.8, 46.5], [-84.0, 45.8], [-82.5, 45.2], [-82.4, 43.0],
+      [-83.1, 42.3], [-82.6, 41.7], [-80.5, 42.0], [-79.0, 42.9], [-76.2, 43.6],
+      [-74.8, 45.0], [-71.5, 45.0], [-71.0, 45.3], [-69.2, 47.4], [-67.8, 47.0],
+      [-67.0, 44.8], [-68.9, 44.3], [-70.3, 43.6], [-70.8, 42.8], [-70.0, 41.7],
+      [-71.4, 41.5], [-73.9, 40.6],
       [-74.0, 39.5], [-75.1, 38.8], [-75.6, 37.9], [-76.0, 37.0], [-76.4, 38.9],
       [-75.5, 35.8], [-76.5, 34.7], [-78.0, 33.9], [-79.9, 32.8], [-81.1, 32.0],
       [-81.4, 30.7], [-80.1, 26.8], [-80.3, 25.3], [-81.1, 25.2], [-81.8, 26.5],
@@ -3234,6 +3277,27 @@
     function saveState() {
       try {
         multiWeekStore.weeks[multiWeekStore.activeWeekKey] = appState;
+
+        // Protect existing non-empty data from accidental empty overwrites & maintain rolling snapshot
+        const existingRaw = localStorage.getItem(STORAGE_KEY);
+        if (existingRaw) {
+          try {
+            const existingParsed = JSON.parse(existingRaw);
+            const existingJobsTotal = countStoreJobs(existingParsed);
+            const currentJobsTotal = countStoreJobs(multiWeekStore);
+            if (existingJobsTotal > 0) {
+              localStorage.setItem(SAFETY_BACKUP_KEY, existingRaw);
+            }
+            if (existingJobsTotal > 0 && currentJobsTotal === 0 && !window._allowEmptyOverwrite) {
+              console.warn('Prevented overwriting non-empty localStorage with an empty store.');
+              return;
+            }
+          } catch (innerErr) {
+            console.warn('Snapshot check skipped:', innerErr);
+          }
+        }
+        window._allowEmptyOverwrite = false;
+
         localStorage.setItem(STORAGE_KEY, JSON.stringify(multiWeekStore));
         const saveBtn = document.getElementById('headerSaveBtn');
         if (saveBtn) {
@@ -3245,7 +3309,62 @@
       }
     }
 
+    function countStoreJobs(storeObj) {
+      if (!storeObj || typeof storeObj !== 'object') return 0;
+      if (storeObj.weeks && typeof storeObj.weeks === 'object') {
+        return Object.values(storeObj.weeks).reduce((sum, wk) => sum + (Array.isArray(wk && wk.jobs) ? wk.jobs.length : 0), 0);
+      }
+      if (Array.isArray(storeObj.jobs)) return storeObj.jobs.length;
+      return 0;
+    }
+
+    function normalizeStorePayload(parsed, fallbackWeekKey) {
+      if (!parsed || typeof parsed !== 'object') return null;
+      if (parsed.weeks && typeof parsed.weeks === 'object') {
+        return parsed;
+      }
+      if (Array.isArray(parsed.jobs) || Array.isArray(parsed.technicians)) {
+        const wk = fallbackWeekKey || getMondayOfWeek(new Date());
+        return {
+          activeWeekKey: wk,
+          weeks: {
+            [wk]: { ...createBlankWeekData(), ...parsed }
+          }
+        };
+      }
+      return null;
+    }
+
+    function discoverAllLocalDispatchStores() {
+      const candidates = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key) continue;
+        if (!/dispatch|field|schedule/i.test(key)) continue;
+        try {
+          const raw = localStorage.getItem(key);
+          const parsed = JSON.parse(raw);
+          const normalized = normalizeStorePayload(parsed, getMondayOfWeek(new Date()));
+          if (normalized) {
+            const weekKeys = Object.keys(normalized.weeks || {}).sort();
+            const jobCount = countStoreJobs(normalized);
+            candidates.push({
+              key,
+              store: normalized,
+              weekCount: weekKeys.length,
+              jobCount,
+              weekKeys
+            });
+          }
+        } catch (e) {
+          // Ignore non-JSON localStorage entries
+        }
+      }
+      return candidates.sort((a, b) => b.jobCount - a.jobCount || b.weekCount - a.weekCount);
+    }
+
     function manualSaveWork() {
+      window._allowEmptyOverwrite = true;
       saveState();
       showToast(`All weeks saved to local browser storage (Active: ${multiWeekStore.activeWeekKey}).`);
     }
@@ -3264,14 +3383,26 @@
           if (parsed && parsed.weeks) {
             multiWeekStore = parsed;
           }
+        }
+
+        // Deep scan all localStorage keys if primary store is empty or missing weeks
+        const discovered = discoverAllLocalDispatchStores();
+        if (countStoreJobs(multiWeekStore) === 0 && discovered.length > 0 && discovered[0].jobCount > 0) {
+          multiWeekStore = JSON.parse(JSON.stringify(discovered[0].store));
+          showToast(`Recovered ${discovered[0].jobCount} saved job(s) from "${discovered[0].key}"!`);
         } else {
-          const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
-          if (legacy) {
-            const parsedLegacy = JSON.parse(legacy);
-            const wk = getMondayOfWeek(new Date());
-            multiWeekStore.activeWeekKey = wk;
-            multiWeekStore.weeks[wk] = { ...createBlankWeekData(), ...parsedLegacy };
-          }
+          // Merge any weeks found in legacy keys that aren't already in multiWeekStore.weeks
+          discovered.forEach(item => {
+            if (item.key === STORAGE_KEY) return;
+            Object.entries(item.store.weeks || {}).forEach(([wkKey, wkData]) => {
+              const existingWk = multiWeekStore.weeks[wkKey];
+              const existingCount = existingWk && Array.isArray(existingWk.jobs) ? existingWk.jobs.length : 0;
+              const incomingCount = wkData && Array.isArray(wkData.jobs) ? wkData.jobs.length : 0;
+              if (!existingWk || (existingCount === 0 && incomingCount > 0)) {
+                multiWeekStore.weeks[wkKey] = JSON.parse(JSON.stringify(wkData));
+              }
+            });
+          });
         }
       } catch (err) {
         console.error('Load error:', err);
@@ -3303,6 +3434,57 @@
           }
         });
       }
+    }
+
+    function openSnapshotRecoveryModal() {
+      const backdrop = document.getElementById('recoveryModalBackdrop');
+      const listEl = document.getElementById('recoverySnapshotList');
+      if (!backdrop || !listEl) return;
+
+      const stores = discoverAllLocalDispatchStores();
+      if (!stores.length) {
+        listEl.innerHTML = `<div class="empty-state">No dispatch snapshots found in this browser's localStorage.<br>If you have an exported <strong>.json</strong> backup file, use <strong>Restore Backup</strong> in the top bar.</div>`;
+      } else {
+        listEl.innerHTML = stores.map((item, idx) => `
+          <div class="entity-item" style="align-items:center;">
+            <div>
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <strong style="font-size:0.83rem;">${escapeHtml(item.key)}</strong>
+                <span class="badge ${item.jobCount > 0 ? 'badge-green' : 'badge-slate'}">${item.jobCount} Job${item.jobCount === 1 ? '' : 's'}</span>
+                <span class="badge badge-blue">${item.weekCount} Week${item.weekCount === 1 ? '' : 's'}</span>
+              </div>
+              <div style="font-size:0.72rem; color:var(--text-muted); margin-top:3px;">
+                Weeks: ${item.weekKeys.length ? escapeHtml(item.weekKeys.join(', ')) : 'None'}
+              </div>
+            </div>
+            <button type="button" class="btn-primary" style="padding:5px 9px; font-size:0.74rem;" onclick="restoreDiscoveredStore(${idx})">Restore</button>
+          </div>
+        `).join('');
+      }
+      window._discoveredStoresCache = stores;
+      backdrop.classList.add('open');
+    }
+
+    function closeSnapshotRecoveryModal() {
+      const backdrop = document.getElementById('recoveryModalBackdrop');
+      if (backdrop) backdrop.classList.remove('open');
+    }
+
+    function restoreDiscoveredStore(idx) {
+      const list = window._discoveredStoresCache || [];
+      const chosen = list[idx];
+      if (!chosen) return;
+      multiWeekStore = JSON.parse(JSON.stringify(chosen.store));
+      if (!multiWeekStore.activeWeekKey || !multiWeekStore.weeks[multiWeekStore.activeWeekKey]) {
+        multiWeekStore.activeWeekKey = chosen.weekKeys[0] || getMondayOfWeek(new Date());
+      }
+      appState = multiWeekStore.weeks[multiWeekStore.activeWeekKey];
+      document.getElementById('weekStartInput').value = multiWeekStore.activeWeekKey;
+      populateJobFormDropdowns();
+      window._allowEmptyOverwrite = true;
+      runAutoSchedule(false);
+      closeSnapshotRecoveryModal();
+      showToast(`Restored ${chosen.jobCount} job(s) across ${chosen.weekCount} week(s) from "${chosen.key}".`);
     }
 
     function exportBackupJSON() {
