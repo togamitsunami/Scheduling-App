@@ -1006,10 +1006,12 @@
   <div class="container">
     <!-- KPI Strip -->
     <div class="kpi-grid">
-      <div class="kpi-card">
-        <div class="kpi-label">Scheduled Jobs</div>
-        <div class="kpi-value" id="kpiScheduledJobs">0/0</div>
-        <div class="kpi-sub" id="kpiScheduledSub">0 total tech-days booked</div>
+      <div class="kpi-card" style="display:flex; flex-direction:column; justify-content:space-between;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <span class="kpi-label">Tech Efficiency (YTD)</span>
+          <span class="kpi-sub" id="kpiScheduledSub" style="margin-top:0; font-weight:700;">0/0 Jobs</span>
+        </div>
+        <div id="kpiYtdEfficiencyChart" style="display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; align-items:end; height:52px; margin-top:4px;"></div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Approx. Travel Hours</div>
@@ -1050,6 +1052,23 @@
               Fixed crew home bases locked. Toggle shift days below if a tech has PTO or time off.
             </p>
             <div class="entity-list" id="techList"></div>
+          </div>
+        </div>
+
+        <!-- Technician Efficiency (Monthly & YTD) -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Technician Efficiency</h2>
+            <div style="display:flex; gap:5px; align-items:center;">
+              <select id="effMonthSelect" onchange="handleEfficiencyMonthChange(this.value)" style="width:auto; padding:3px 6px; font-size:0.72rem; font-weight:700; color:#1d4ed8;" title="Select month for monthly efficiency & travel hours"></select>
+              <span class="badge badge-blue" id="effYearLabel">YTD</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <p style="font-size:0.72rem; color:var(--text-muted); margin-bottom:8px;">
+              Booked days vs. available shift days across saved weeks in the selected month &amp; year.
+            </p>
+            <div id="techEfficiencyList" style="display:flex; flex-direction:column; gap:7px;"></div>
           </div>
         </div>
       </div>
@@ -1748,6 +1767,7 @@
 
     let appState = createBlankWeekData();
     let pinModeActive = false;
+    let selectedEfficiencyMonth = null; // 1..12, defaults to activeWeekKey's month
     let mapView = { scale: 1, tx: 0, ty: 0, isDragging: false, dragStartX: 0, dragStartY: 0, didDrag: false };
 
     // Conic/Albers-inspired aspect-corrected projection so state shapes & proportions match real US geography
@@ -2870,6 +2890,7 @@
     function renderAll() {
       renderKPIs();
       renderTechList();
+      renderTechEfficiency();
       renderJobList();
       renderWeeklyCalendar();
       renderTerritoryMap();
@@ -2883,81 +2904,121 @@
       const mapCard = document.getElementById('mapCard');
       if (!rightCard || !mapCard) return;
 
-      // Only match heights when in 3-column desktop view (where right-rail sits beside center-main)
       if (window.innerWidth <= 1340) {
         rightCard.style.height = '';
+        rightCard.style.maxHeight = '';
         return;
       }
 
-      requestAnimationFrame(() => {
-        const rightTop = rightCard.getBoundingClientRect().top;
-        const mapBottom = mapCard.getBoundingClientRect().bottom;
-        const targetHeight = Math.round(mapBottom - rightTop);
-        if (targetHeight > 420) {
-          rightCard.style.height = `${targetHeight}px`;
-        } else {
-          rightCard.style.height = '';
-        }
-      });
+      const rightRect = rightCard.getBoundingClientRect();
+      const mapRect = mapCard.getBoundingClientRect();
+      const targetHeight = Math.round(mapRect.bottom - rightRect.top);
+      if (targetHeight > 360) {
+        rightCard.style.height = `${targetHeight}px`;
+        rightCard.style.maxHeight = `${targetHeight}px`;
+      }
     }
 
     function renderKPIs() {
-      const kpiScheduledJobs = document.getElementById('kpiScheduledJobs');
-      const kpiScheduledSub = document.getElementById('kpiScheduledSub');
-      const kpiMiles = document.getElementById('kpiMiles');
-      const kpiTravelSub = document.getElementById('kpiTravelSub');
-      const kpiUtilization = document.getElementById('kpiUtilization');
-      const kpiUtilSub = document.getElementById('kpiUtilSub');
-
-      const totalJobsCount = appState.jobs.length;
+      const totalJobs = appState.jobs.length;
       const scheduledJobIds = new Set(appState.schedule.map(s => s.jobId));
-      const scheduledJobsCount = scheduledJobIds.size;
-
+      const scheduledCount = scheduledJobIds.size;
       const totalBookedDays = appState.schedule.reduce((sum, s) => sum + Number(s.daysCount || 0), 0);
-      const totalMiles = appState.schedule.reduce((sum, s) => sum + Number(s.dispatchMiles || 0), 0);
-      const totalTravelHours = appState.schedule.reduce((sum, s) => {
-        if (s.travelEval && typeof s.travelEval.hours === 'number') return sum + s.travelEval.hours;
-        return sum + evaluateTravelMode(Number(s.dispatchMiles || 0)).hours;
-      }, 0);
-      const legCount = appState.schedule.length;
-      const flightCount = appState.schedule.filter(s => s.travelEval && s.travelEval.mode === 'flight').length;
-      const driveCount = legCount - flightCount;
+      const totalAvailableDays = appState.technicians.reduce((sum, t) => sum + (Array.isArray(t.availableDays) ? t.availableDays.length : 0), 0);
 
-      const totalAvailableDays = appState.technicians.reduce((sum, t) => sum + (t.availableDays ? t.availableDays.length : 0), 0);
+      const totalMiles = appState.schedule.reduce((sum, s) => sum + Number(s.dispatchMiles || 0), 0);
+      const totalTravelHours = appState.schedule.reduce((sum, s) => sum + Number(s.travelEval ? s.travelEval.hours : 0), 0);
+      const flyCount = appState.schedule.filter(s => s.travelEval && s.travelEval.mode === 'flight').length;
+      const driveCount = appState.schedule.filter(s => s.travelEval && s.travelEval.mode === 'drive').length;
       const utilPct = totalAvailableDays > 0 ? Math.round((totalBookedDays / totalAvailableDays) * 100) : 0;
 
-      if (kpiScheduledJobs) kpiScheduledJobs.textContent = `${scheduledJobsCount}/${totalJobsCount}`;
-      if (kpiScheduledSub) kpiScheduledSub.textContent = `${totalBookedDays} total tech-days booked`;
-      if (kpiMiles) kpiMiles.textContent = legCount > 0 ? `~${formatDurationEstimate(totalTravelHours)}` : '0h';
-      if (kpiTravelSub) kpiTravelSub.textContent = `${totalMiles.toLocaleString()} mi total • ${flightCount} Fly / ${driveCount} Drive`;
-      if (kpiUtilization) kpiUtilization.textContent = `${utilPct}%`;
+      const kpiJobs = document.getElementById('kpiScheduledJobs');
+      const kpiJobsSub = document.getElementById('kpiScheduledSub');
+      const kpiYtdChart = document.getElementById('kpiYtdEfficiencyChart');
+      const kpiMiles = document.getElementById('kpiMiles');
+      const kpiTravelSub = document.getElementById('kpiTravelSub');
+      const kpiUtil = document.getElementById('kpiUtilization');
+      const kpiUtilSub = document.getElementById('kpiUtilSub');
+
+      if (kpiJobs) kpiJobs.textContent = `${scheduledCount}/${totalJobs}`;
+      if (kpiJobsSub) kpiJobsSub.textContent = `${scheduledCount}/${totalJobs} Jobs (${totalBookedDays}d)`;
+      if (kpiYtdChart) {
+        const activeKey = multiWeekStore.activeWeekKey || getMondayOfWeek(new Date());
+        const activeYear = Number(activeKey.split('-')[0]);
+        const ytdStats = {};
+        appState.technicians.forEach(t => {
+          ytdStats[t.id] = { tech: t, booked: 0, avail: 0 };
+        });
+
+        Object.entries(multiWeekStore.weeks || {}).forEach(([wkKey, wkData]) => {
+          if (!wkData || Number(wkKey.split('-')[0]) !== activeYear) return;
+          const wkTechs = Array.isArray(wkData.technicians) ? wkData.technicians : [];
+          const wkSchedule = Array.isArray(wkData.schedule) ? wkData.schedule : [];
+          appState.technicians.forEach(baseTech => {
+            const matchTech = wkTechs.find(t => t.id === baseTech.id) || baseTech;
+            const availDays = Array.isArray(matchTech.availableDays) ? matchTech.availableDays.length : 5;
+            const bookedDays = wkSchedule
+              .filter(s => s.techId === baseTech.id)
+              .reduce((sum, s) => sum + Number(s.daysCount || 0), 0);
+            ytdStats[baseTech.id].avail += availDays;
+            ytdStats[baseTech.id].booked += bookedDays;
+          });
+        });
+
+        kpiYtdChart.innerHTML = appState.technicians.map(tech => {
+          const st = ytdStats[tech.id];
+          const pct = st.avail > 0 ? Math.round((st.booked / st.avail) * 100) : 0;
+          const barHeight = Math.max(3, Math.round((Math.min(100, pct) / 100) * 26));
+          return `
+            <div title="${escapeHtml(tech.name)}: ${pct}% YTD (${st.booked}/${st.avail}d)" style="display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; min-width:0;">
+              <span style="font-size:0.65rem; font-weight:800; color:var(--text-main); line-height:1; margin-bottom:2px;">${pct}%</span>
+              <div style="width:100%; height:26px; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:4px; display:flex; align-items:flex-end; overflow:hidden;">
+                <div style="width:100%; height:${barHeight}px; background:${tech.color}; border-radius:2px 2px 0 0; transition:height 0.2s ease;"></div>
+              </div>
+              <span style="font-size:0.66rem; font-weight:800; color:var(--text-muted); line-height:1; margin-top:3px;">${escapeHtml(tech.name)}</span>
+            </div>
+          `;
+        }).join('');
+      }
+      if (kpiMiles) kpiMiles.textContent = `${totalTravelHours.toFixed(1)}h`;
+      if (kpiTravelSub) kpiTravelSub.textContent = `${totalMiles.toLocaleString()} mi total • ${flyCount} Fly / ${driveCount} Drive`;
+      if (kpiUtil) kpiUtil.textContent = `${utilPct}%`;
       if (kpiUtilSub) kpiUtilSub.textContent = `${totalBookedDays} of ${totalAvailableDays} available tech-days`;
     }
 
     function renderTechList() {
       const container = document.getElementById('techList');
+      const countLabel = document.getElementById('techCountLabel');
+      if (countLabel) countLabel.textContent = String(appState.technicians.length);
       if (!container) return;
 
       container.innerHTML = appState.technicians.map(tech => {
-        const availCount = tech.availableDays.length;
-        const dayBtns = DAY_SHORT.map((lbl, idx) => {
-          const isAvail = tech.availableDays.includes(idx);
-          return `<button type="button" class="day-pill ${isAvail ? 'avail' : 'pto'}" onclick="toggleTechDay('${tech.id}', ${idx})" title="${isAvail ? 'Working (Click to set PTO)' : 'PTO / Off (Click to set Working)'}">${isAvail ? '&#10003;' : '&#9633;'} ${lbl}</button>`;
+        const availCount = Array.isArray(tech.availableDays) ? tech.availableDays.length : 0;
+        const dayButtons = DAY_SHORT.map((dayLabel, dIdx) => {
+          const isAvail = tech.availableDays.includes(dIdx);
+          return `
+            <button type="button"
+                    class="day-pill ${isAvail ? 'avail' : 'pto'}"
+                    onclick="toggleTechDay('${tech.id}', ${dIdx})"
+                    title="Toggle ${dayLabel} availability for ${escapeHtml(tech.name)}">
+              ${isAvail ? '&#10003;' : '&#9744;'} ${dayLabel}
+            </button>
+          `;
         }).join('');
 
         return `
-          <div class="entity-item" style="flex-direction:column; gap:6px;">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; width:100%; gap:6px;">
-              <div>
-                <div style="display:flex; align-items:center; gap:6px;">
-                  <span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:${tech.color}; flex-shrink:0;"></span>
-                  <strong style="font-size:0.86rem;">${escapeHtml(tech.name)}</strong>
-                </div>
-                <div style="font-size:0.72rem; color:var(--text-muted); margin-top:2px;">&#128205; ${escapeHtml(tech.locationLabel)}</div>
+          <div class="entity-item" style="flex-direction:column; gap:7px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:6px;">
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:${tech.color}; flex-shrink:0;"></span>
+                <strong style="font-size:0.86rem;">${escapeHtml(tech.name)}</strong>
               </div>
               <span class="badge ${availCount === 5 ? 'badge-green' : (availCount === 0 ? 'badge-red' : 'badge-amber')}">${availCount}/5 Days</span>
             </div>
-            <div class="day-toggle-group">${dayBtns}</div>
+            <div style="font-size:0.74rem; color:var(--text-muted);">&#128205; ${escapeHtml(tech.locationLabel)}</div>
+            <div class="day-toggle-group">
+              ${dayButtons}
+            </div>
           </div>
         `;
       }).join('');
@@ -2965,14 +3026,12 @@
 
     function renderJobList() {
       const container = document.getElementById('jobList');
-      const badge = document.getElementById('jobCountBadge');
+      const countBadge = document.getElementById('jobCountBadge');
+      if (countBadge) countBadge.textContent = `${appState.jobs.length} Job${appState.jobs.length === 1 ? '' : 's'}`;
       if (!container) return;
-      if (badge) {
-        badge.textContent = `${appState.jobs.length} Job${appState.jobs.length === 1 ? '' : 's'}`;
-      }
 
-      if (!appState.jobs.length) {
-        container.innerHTML = `<div class="empty-state">No jobs queued for this week yet.<br>Paste a job note above or fill out the form to add one.</div>`;
+      if (appState.jobs.length === 0) {
+        container.innerHTML = `<div class="empty-state">No service jobs queued for this week.<br>Use Quick Paste or the form above to add a job.</div>`;
         return;
       }
 
@@ -2980,128 +3039,212 @@
 
       container.innerHTML = appState.jobs.map((job, idx) => {
         const bd = getJobDayBreakdown(job);
-        const assignedDispatches = appState.schedule.filter(s => s.jobId === job.id);
-        const isScheduled = assignedDispatches.length > 0;
         const prioMeta = getPriorityMeta(job.priority);
-        const billingType = job.billingType === 'Warranty' ? 'Warranty' : 'Customer Pay';
+        const dispatches = appState.schedule.filter(s => s.jobId === job.id);
+        const isScheduled = dispatches.length > 0;
         const techsNeeded = Math.max(1, Number(job.techsNeeded || 1));
-        const assignedSlots = Array.isArray(job.assignedTechIds) ? job.assignedTechIds : [];
+        const assignedTechIds = Array.isArray(job.assignedTechIds) ? job.assignedTechIds : Array(techsNeeded).fill('auto');
+        const assignedStartDays = Array.isArray(job.assignedStartDays) ? job.assignedStartDays : Array(techsNeeded).fill(job.fixedStartDay !== undefined ? job.fixedStartDay : 'auto');
+        const assignedWorkDays = Array.isArray(job.assignedWorkDays) ? job.assignedWorkDays : Array(techsNeeded).fill(bd.workDays);
 
-        const workDayOptions = [1, 2, 3, 4, 5].map(n =>
-          `<option value="${n}" ${bd.workDays === n ? 'selected' : ''}>${n}d Work</option>`
-        ).join('');
-        const travelOutOptions = [0, 1, 2].map(n =>
-          `<option value="${n}" ${bd.travelOutDays === n ? 'selected' : ''}>${n}d Out</option>`
-        ).join('');
-        const returnDayOptions = [0, 1, 2].map(n =>
-          `<option value="${n}" ${bd.returnDays === n ? 'selected' : ''}>${n}d Ret</option>`
-        ).join('');
-        const prioOptions = [1, 2, 3, 4].map(p =>
-          `<option value="${p}" ${Number(job.priority || 3) === p ? 'selected' : ''}>${getPriorityMeta(p).label}</option>`
-        ).join('');
-        const billingOptions = ['Customer Pay', 'Warranty'].map(b =>
-          `<option value="${b}" ${billingType === b ? 'selected' : ''}>${b}</option>`
-        ).join('');
-        const techsNeededOptions = [1, 2, 3, 4, 5].map(n =>
-          `<option value="${n}" ${techsNeeded === n ? 'selected' : ''}>${n} Tech${n > 1 ? 's' : ''}</option>`
-        ).join('');
+        const assignedSummary = isScheduled
+          ? dispatches.map(d => {
+              const t = appState.technicians.find(x => x.id === d.techId);
+              return t ? `${t.name} (${DAY_SHORT[d.startDay]})` : '';
+            }).filter(Boolean).join(', ')
+          : 'Unscheduled';
 
-        const fallbackStart = (job.fixedStartDay !== undefined && job.fixedStartDay !== 'auto')
-          ? Number(job.fixedStartDay)
-          : 'auto';
-        const assignedStarts = Array.isArray(job.assignedStartDays) ? job.assignedStartDays : [];
-
-        const techAndStartSelectorsHtml = Array.from({ length: techsNeeded }, (_, slotIdx) => {
-          const curAssigned = assignedSlots[slotIdx] || 'auto';
-          const curStart = assignedStarts[slotIdx] !== undefined ? assignedStarts[slotIdx] : fallbackStart;
-          const slotBd = getJobDayBreakdown(job, slotIdx);
-          const slotLabel = techsNeeded > 1 ? `Tech ${slotIdx + 1}` : 'Tech';
-          const startLabel = techsNeeded > 1 ? `T${slotIdx + 1} Start` : 'Start';
-
-          const techOpts = [
-            `<option value="auto" ${curAssigned === 'auto' ? 'selected' : ''}>${slotLabel}: Auto</option>`,
+        const slotControlsHtml = Array.from({ length: techsNeeded }, (_, sIdx) => {
+          const curTech = assignedTechIds[sIdx] || 'auto';
+          const curStart = assignedStartDays[sIdx] !== undefined ? String(assignedStartDays[sIdx]) : 'auto';
+          const curWork = assignedWorkDays[sIdx] !== undefined ? Number(assignedWorkDays[sIdx]) : bd.workDays;
+          const techOptions = [
+            `<option value="auto" ${curTech === 'auto' ? 'selected' : ''}>Tech ${techsNeeded > 1 ? `${sIdx + 1}` : ''}: Auto</option>`,
             ...appState.technicians.map(t =>
-              `<option value="${t.id}" ${curAssigned === t.id ? 'selected' : ''}>${slotLabel}: ${escapeHtml(t.name)} (${escapeHtml(t.shortLocation.split(',')[0])})</option>`
+              `<option value="${t.id}" ${curTech === t.id ? 'selected' : ''}>${techsNeeded > 1 ? `T${sIdx + 1}: ` : 'Tech: '}${escapeHtml(t.name)} (${escapeHtml(t.shortLocation.split(',')[0])})</option>`
             )
           ].join('');
 
-          const startOpts = [
-            `<option value="auto" ${curStart === 'auto' ? 'selected' : ''}>${startLabel}: Auto</option>`,
-            ...DAY_SHORT.map((dLbl, dIdx) =>
-              `<option value="${dIdx}" ${Number(curStart) === dIdx ? 'selected' : ''}>${startLabel}: ${dLbl} ${dates[dIdx]}</option>`
+          const startOptions = [
+            `<option value="auto" ${curStart === 'auto' ? 'selected' : ''}>Start: Auto</option>`,
+            ...DAY_SHORT.map((dName, dIdx) =>
+              `<option value="${dIdx}" ${curStart === String(dIdx) ? 'selected' : ''}>Start: ${dName} ${dates[dIdx]}</option>`
             )
           ].join('');
 
-          const slotDaysSelectHtml = techsNeeded > 1
-            ? `<select onchange="updateJobSlotWorkDays('${job.id}', ${slotIdx}, this.value)" style="padding:3px 6px; font-size:0.73rem; width:auto;" title="Work days allocated to ${slotLabel}">
-                ${[1, 2, 3, 4, 5].map(n =>
-                  `<option value="${n}" ${slotBd.workDays === n ? 'selected' : ''}>T${slotIdx + 1}: ${n}d Work</option>`
-                ).join('')}
-              </select>`
-            : '';
+          const perSlotWorkSelect = techsNeeded > 1 ? `
+            <select onchange="updateJobSlotWorkDays('${job.id}', ${sIdx}, this.value)" style="padding:3px 5px; font-size:0.71rem;" title="Work days for Tech ${sIdx + 1}">
+              ${[1, 2, 3, 4, 5].map(w => `<option value="${w}" ${curWork === w ? 'selected' : ''}>T${sIdx + 1}: ${w}d Work</option>`).join('')}
+            </select>
+          ` : '';
 
           return `
-            <div style="display:inline-flex; gap:4px; align-items:center; flex-wrap:wrap; background:var(--bg-subtle); padding:2px 4px; border-radius:6px; border:1px solid var(--border);">
-              <select onchange="updateJobAssignedTech('${job.id}', ${slotIdx}, this.value)" style="padding:3px 6px; font-size:0.73rem; width:auto;" title="Assign ${slotLabel}">${techOpts}</select>
-              ${slotDaysSelectHtml}
-              <select onchange="updateJobStartDay('${job.id}', this.value, ${slotIdx})" style="padding:3px 6px; font-size:0.73rem; width:auto;" title="Start date for ${slotLabel}">${startOpts}</select>
+            <div style="display:grid; grid-template-columns:${techsNeeded > 1 ? '1fr 0.9fr 1fr' : '1fr 1fr'}; gap:4px; margin-top:4px;">
+              <select onchange="updateJobAssignedTech('${job.id}', ${sIdx}, this.value)" style="padding:3px 5px; font-size:0.71rem;">
+                ${techOptions}
+              </select>
+              ${perSlotWorkSelect}
+              <select onchange="updateJobStartDay('${job.id}', this.value, ${sIdx})" style="padding:3px 5px; font-size:0.71rem;">
+                ${startOptions}
+              </select>
             </div>
           `;
         }).join('');
 
-        const statusBadge = isScheduled
-          ? `<span class="badge badge-green">&#10003; ${assignedDispatches.map(s => {
-              const t = appState.technicians.find(x => x.id === s.techId);
-              return t ? `${t.name} (${DAY_SHORT[s.startDay]})` : '';
-            }).join(', ')}</span>`
-          : `<span class="badge badge-red">Unscheduled</span>`;
-
-        const durationSummary = [
-          bd.travelOutDays > 0 ? `${bd.travelOutDays}d Out` : '',
-          `${bd.workDays}d Work`,
-          bd.returnDays > 0 ? `${bd.returnDays}d Ret` : ''
-        ].filter(Boolean).join(' + ');
-
         return `
-          <div class="entity-item" style="flex-direction:column; gap:7px;">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; width:100%; gap:8px;">
-              <div>
-                <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-                  <span class="badge badge-slate">J${idx + 1}</span>
-                  ${job.requestNumber ? `<span class="badge badge-slate">#${escapeHtml(job.requestNumber)}</span>` : ''}
-                  <span class="badge ${prioMeta.badgeClass}">${prioMeta.label}</span>
-                  <span class="badge ${billingType === 'Warranty' ? 'badge-purple' : 'badge-slate'}">${billingType}</span>
-                  ${statusBadge}
-                </div>
-                <div style="font-weight:700; font-size:0.86rem; margin-top:4px;">${escapeHtml(job.title)}</div>
-                <div style="font-size:0.74rem; color:var(--text-muted);">&#128205; ${escapeHtml(job.locationLabel)} &bull; <strong>${bd.totalDays}d total</strong> (${durationSummary})</div>
+          <div class="entity-item" style="flex-direction:column; gap:5px; border-left:4px solid ${isScheduled ? '#059669' : '#dc2626'};">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; width:100%; gap:6px;">
+              <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                <span class="badge badge-slate" style="font-weight:800;">J${idx + 1}</span>
+                ${job.requestNumber ? `<span class="badge badge-blue">#${escapeHtml(job.requestNumber)}</span>` : ''}
+                <span class="badge ${prioMeta.badgeClass}">${prioMeta.label}</span>
+                <span class="badge ${isScheduled ? 'badge-green' : 'badge-red'}">${isScheduled ? `&#10003; ${escapeHtml(assignedSummary)}` : '&#9888; Unscheduled'}</span>
               </div>
               <button type="button" class="btn-danger-ghost" onclick="removeJob('${job.id}')" title="Remove job">&#10005;</button>
             </div>
-            <div style="display:flex; flex-wrap:wrap; gap:5px; align-items:center; width:100%; padding-top:5px; border-top:1px dashed var(--border);">
-              <select onchange="updateJobDurations('${job.id}', 'workDays', this.value)" style="padding:3px 6px; font-size:0.73rem; width:auto;" title="Edit Work Days">
-                ${workDayOptions}
+
+            <div style="font-weight:800; font-size:0.83rem; color:var(--text-main);">${escapeHtml(job.title)}</div>
+            <div style="font-size:0.73rem; color:var(--text-muted);">
+              &#128205; ${escapeHtml(job.locationLabel)} &bull; <strong>${bd.totalDays}d total</strong> (${bd.workDays}d Work${bd.travelOutDays ? ` + ${bd.travelOutDays}d Out` : ''}${bd.returnDays ? ` + ${bd.returnDays}d Ret` : ''})
+            </div>
+
+            <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; width:100%; margin-top:2px;">
+              <select onchange="updateJobDurations('${job.id}', 'workDays', this.value)" style="padding:3px 4px; font-size:0.7rem;" title="Work Days">
+                ${[1, 2, 3, 4, 5].map(d => `<option value="${d}" ${bd.workDays === d ? 'selected' : ''}>${d}d Work</option>`).join('')}
               </select>
-              <select onchange="updateJobDurations('${job.id}', 'travelOutDays', this.value)" style="padding:3px 6px; font-size:0.73rem; width:auto;" title="Edit Travel Out Days">
-                ${travelOutOptions}
+              <select onchange="updateJobDurations('${job.id}', 'travelOutDays', this.value)" style="padding:3px 4px; font-size:0.7rem;" title="Travel Out Days">
+                ${[0, 1, 2].map(d => `<option value="${d}" ${bd.travelOutDays === d ? 'selected' : ''}>${d}d Out</option>`).join('')}
               </select>
-              <select onchange="updateJobDurations('${job.id}', 'returnDays', this.value)" style="padding:3px 6px; font-size:0.73rem; width:auto;" title="Edit Return Travel Days">
-                ${returnDayOptions}
+              <select onchange="updateJobDurations('${job.id}', 'returnDays', this.value)" style="padding:3px 4px; font-size:0.7rem;" title="Return Travel Days">
+                ${[0, 1, 2].map(d => `<option value="${d}" ${bd.returnDays === d ? 'selected' : ''}>${d}d Ret</option>`).join('')}
               </select>
-              <select onchange="updateJobMeta('${job.id}', 'priority', this.value)" style="padding:3px 6px; font-size:0.73rem; width:auto;" title="Edit Priority / Urgency">
-                ${prioOptions}
+              <select onchange="updateJobTechsNeeded('${job.id}', this.value)" style="padding:3px 4px; font-size:0.7rem;" title="Techs Needed">
+                ${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${techsNeeded === n ? 'selected' : ''}>${n} Tech${n > 1 ? 's' : ''}</option>`).join('')}
               </select>
-              <select onchange="updateJobMeta('${job.id}', 'billingType', this.value)" style="padding:3px 6px; font-size:0.73rem; width:auto;" title="Edit Billing / Coverage">
-                ${billingOptions}
-              </select>
-              <select onchange="updateJobTechsNeeded('${job.id}', this.value)" style="padding:3px 6px; font-size:0.73rem; width:auto;" title="Modify technicians needed">
-                ${techsNeededOptions}
-              </select>
-              ${techAndStartSelectorsHtml}
+            </div>
+
+            <div style="width:100%;">
+              ${slotControlsHtml}
             </div>
           </div>
         `;
       }).join('');
+    }
+
+    function renderTechEfficiency() {
+      const container = document.getElementById('techEfficiencyList');
+      const monthSelect = document.getElementById('effMonthSelect');
+      const yearLabel = document.getElementById('effYearLabel');
+      if (!container) return;
+
+      const activeKey = multiWeekStore.activeWeekKey || getMondayOfWeek(new Date());
+      const [activeYearStr, activeMonthStr] = activeKey.split('-');
+      const activeYear = Number(activeYearStr);
+      const defaultMonth = Number(activeMonthStr) || 1;
+      const targetMonth = selectedEfficiencyMonth !== null ? Number(selectedEfficiencyMonth) : defaultMonth;
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+      if (monthSelect) {
+        monthSelect.innerHTML = monthNames.map((mName, idx) => {
+          const mNum = idx + 1;
+          return `<option value="${mNum}" ${mNum === targetMonth ? 'selected' : ''}>${mName} ${activeYear}</option>`;
+        }).join('');
+      }
+      if (yearLabel) {
+        yearLabel.textContent = `${activeYear} YTD`;
+      }
+
+      const totalsByTech = {};
+      appState.technicians.forEach(t => {
+        totalsByTech[t.id] = {
+          tech: t,
+          monthBooked: 0,
+          monthAvail: 0,
+          monthTravelHours: 0,
+          ytdBooked: 0,
+          ytdAvail: 0,
+          ytdTravelHours: 0
+        };
+      });
+
+      Object.entries(multiWeekStore.weeks || {}).forEach(([wkKey, wkData]) => {
+        if (!wkData) return;
+        const [wkYearStr, wkMonthStr] = wkKey.split('-');
+        const wkYear = Number(wkYearStr);
+        const wkMonth = Number(wkMonthStr);
+        if (wkYear !== activeYear) return;
+
+        const isSameMonth = wkMonth === targetMonth;
+        const wkTechs = Array.isArray(wkData.technicians) ? wkData.technicians : [];
+        const wkSchedule = Array.isArray(wkData.schedule) ? wkData.schedule : [];
+
+        appState.technicians.forEach(baseTech => {
+          const matchTech = wkTechs.find(t => t.id === baseTech.id) || baseTech;
+          const availDays = Array.isArray(matchTech.availableDays) ? matchTech.availableDays.length : 5;
+          const techSched = wkSchedule.filter(s => s.techId === baseTech.id);
+          const bookedDays = techSched.reduce((sum, s) => sum + Number(s.daysCount || 0), 0);
+          const travelHrs = techSched.reduce((sum, s) => sum + Number(s.travelEval ? s.travelEval.hours : 0), 0);
+
+          const rec = totalsByTech[baseTech.id];
+          rec.ytdAvail += availDays;
+          rec.ytdBooked += bookedDays;
+          rec.ytdTravelHours += travelHrs;
+
+          if (isSameMonth) {
+            rec.monthAvail += availDays;
+            rec.monthBooked += bookedDays;
+            rec.monthTravelHours += travelHrs;
+          }
+        });
+      });
+
+      const selectedMonthLabel = monthNames[targetMonth - 1] || 'Mo';
+
+      container.innerHTML = appState.technicians.map(tech => {
+        const rec = totalsByTech[tech.id];
+        const moPct = rec.monthAvail > 0 ? Math.round((rec.monthBooked / rec.monthAvail) * 100) : 0;
+        const ytdPct = rec.ytdAvail > 0 ? Math.round((rec.ytdBooked / rec.ytdAvail) * 100) : 0;
+        const moHrs = `${rec.monthTravelHours.toFixed(1)}h`;
+        const ytdHrs = `${rec.ytdTravelHours.toFixed(1)}h`;
+
+        return `
+          <div style="border:1px solid var(--border); border-radius:7px; padding:7px 9px; background:var(--bg-subtle);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:5px;">
+              <div style="display:flex; align-items:center; gap:5px;">
+                <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:${tech.color}; flex-shrink:0;"></span>
+                <strong style="font-size:0.81rem;">${escapeHtml(tech.name)}</strong>
+              </div>
+              <span style="font-size:0.68rem; color:var(--text-muted); font-weight:600;">&#9992; ${moHrs} ${selectedMonthLabel} &bull; ${ytdHrs} YTD</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.68rem; color:var(--text-muted);">
+              <div>
+                <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:2px;">
+                  <span style="font-weight:700; color:var(--text-main);">${selectedMonthLabel}: ${moPct}%</span>
+                  <span>${rec.monthBooked}/${rec.monthAvail}d</span>
+                </div>
+                <div style="height:5px; background:#e2e8f0; border-radius:999px; overflow:hidden;">
+                  <div style="height:100%; width:${Math.min(100, moPct)}%; background:${tech.color};"></div>
+                </div>
+              </div>
+              <div>
+                <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:2px;">
+                  <span style="font-weight:700; color:var(--text-main);">YTD: ${ytdPct}%</span>
+                  <span>${rec.ytdBooked}/${rec.ytdAvail}d</span>
+                </div>
+                <div style="height:5px; background:#e2e8f0; border-radius:999px; overflow:hidden;">
+                  <div style="height:100%; width:${Math.min(100, ytdPct)}%; background:#0f172a;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function handleEfficiencyMonthChange(monthVal) {
+      const m = parseInt(monthVal, 10);
+      selectedEfficiencyMonth = (!isNaN(m) && m >= 1 && m <= 12) ? m : null;
+      renderTechEfficiency();
     }
 
     function renderWeeklyCalendar() {
@@ -3569,6 +3712,7 @@
       const parts = rawDateStr.split('-').map(Number);
       const mondayKey = getMondayOfWeek(new Date(parts[0], parts[1] - 1, parts[2]));
       multiWeekStore.activeWeekKey = mondayKey;
+      selectedEfficiencyMonth = Number(mondayKey.split('-')[1]) || null;
 
       if (!multiWeekStore.weeks[mondayKey]) {
         const blank = createBlankWeekData();
