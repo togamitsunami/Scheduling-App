@@ -441,21 +441,40 @@
       font-size: 0.76rem;
       font-weight: 800;
       color: #1e40af;
+      display: flex;
+      align-items: center;
+      gap: 4px;
     }
 
     .quick-paste-actions {
       display: flex;
       gap: 6px;
       margin-top: 6px;
-      flex-wrap: wrap;
     }
 
-    /* Lists */
     .entity-list {
       display: flex;
       flex-direction: column;
       gap: 8px;
-      width: 100%;
+    }
+
+    .right-rail .card {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .right-rail .card-body {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+
+    #jobList.entity-list {
+      flex: 1;
+      min-height: 220px;
+      overflow-y: auto;
+      padding-right: 4px;
     }
 
     .entity-item {
@@ -2656,6 +2675,30 @@
       renderTerritoryMap();
       renderDayByDayBreakdown();
       renderSavedWeeksDropdown();
+      syncRightRailHeightToMap();
+    }
+
+    function syncRightRailHeightToMap() {
+      const rightCard = document.querySelector('.right-rail .card');
+      const mapCard = document.getElementById('mapCard');
+      if (!rightCard || !mapCard) return;
+
+      // Only match heights when in 3-column desktop view (where right-rail sits beside center-main)
+      if (window.innerWidth <= 1340) {
+        rightCard.style.height = '';
+        return;
+      }
+
+      requestAnimationFrame(() => {
+        const rightTop = rightCard.getBoundingClientRect().top;
+        const mapBottom = mapCard.getBoundingClientRect().bottom;
+        const targetHeight = Math.round(mapBottom - rightTop);
+        if (targetHeight > 420) {
+          rightCard.style.height = `${targetHeight}px`;
+        } else {
+          rightCard.style.height = '';
+        }
+      });
     }
 
     function renderKPIs() {
@@ -3568,6 +3611,7 @@
       if (roadSel) roadSel.value = String(appState.roadFactor || 1.25);
       populateJobFormDropdowns();
       setupMapInteractions();
+      window.addEventListener('resize', syncRightRailHeightToMap);
       runAutoSchedule(false);
     };
   </script>
